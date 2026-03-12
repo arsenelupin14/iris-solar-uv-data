@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.pyd
+
+# Local analysis outputs
+data/raw/iris/*
+!data/raw/iris/.gitkeep
+data/metadata/*.csv
+data/metadata/*.parquet
+data/derived/**
+!data/derived/sji/.gitkeep
+!data/derived/spec/.gitkeep
+!data/derived/catalogs/.gitkeep
+!data/derived/timeseries/.gitkeep
+reports/figures/**
+!reports/figures/.gitkeep
+

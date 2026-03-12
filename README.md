@@ -1,129 +1,178 @@
 # IRIS Solar UV Data
 
-An astrophysics + scientific computing project for working with **IRIS Level 2 solar ultraviolet data**, with an initial focus on **Slit-Jaw Images (SJI)** and a later expansion path toward synchronized **spectroscopy + imaging** workflows.
+Starter repository for an **IRIS Level 2** solar-ultraviolet workflow with a deliberate **SJI-first** scope and a clear expansion path toward synchronized **spectroscopy + imaging** analysis.
 
-## Core Problem
+## Project Status
 
-IRIS data are scientifically rich but operationally easy to mishandle. FITS products are multi-extension, spectroscopy volumes grow quickly, and project structure becomes messy unless raw files, metadata tables, and derived analysis products are separated from the start.
+The repository now includes:
 
-## Scientific Focus
+- a reproducible data layout for raw, metadata, derived, and report outputs
+- a small Python CLI for layout validation and metadata indexing
+- a remote archive query/download CLI for IRIS Level 2 files
+- a starter configuration for the first **SJI 1400 Å** use case
+- documentation for the first practical workflow
 
-IRIS observes the **chromosphere** and **transition region**, making it a strong instrument for projects at the intersection of:
+Raw data are not committed yet. The current repository state is designed to be the staging ground for the first 1 to 3 OBS IDs.
 
-- astrophysics
-- scientific computing
-- reproducible data pipelines
-- data-intensive workflow design
+## Scientific Direction
 
-The two main IRIS data families are:
+IRIS Level 2 is the default science-ready input for this project.
 
-1. **Slit-Jaw Images (SJI)**  
-   Time-resolved ultraviolet imaging in channels such as **1330, 1400, 2796, and 2830 Å**.
+The near-term focus is:
 
-2. **Spectrograph Data**  
-   Raster or sit-and-stare spectroscopy for extracting spectral structure, line evolution, and spatial-spectral relationships.
+1. **Use-case A: SJI-only**
+2. **Channel priority: SJI 1400 Å**
+3. **Event target: brightenings / compact transition-region activity**
+4. **Output target: metadata index, ROI time series, event catalog, figures**
 
-## Initial Project Direction
+The spectroscopy path remains planned but is intentionally deferred until the SJI archive and metadata workflow are stable.
 
-This project starts with a practical, analysis-ready path:
-
-- use **Level 2 calibrated IRIS products** as the default starting point
-- start with an **SJI-first workflow** because it is the cleanest and fastest path to a usable pipeline
-- begin with **SJI 1400 Å** as the likely first channel for transition-region activity
-- keep the architecture flexible enough for a later **SJI + spectroscopy** synchronization workflow
-
-## Data Products to Manage
-
-### Raw Archive
-
-Preserve the original Level 2 FITS products as the raw source of truth.
-
-Suggested layout:
+## Repository Layout
 
 ```text
+configs/
+  sji_1400_starter.toml
 data/
   raw/
     iris/
       <obsid>/
-        *.fits.gz
+        *.fits or *.fits.gz
+  metadata/
+  derived/
+    sji/
+    spec/
+    catalogs/
+    timeseries/
+docs/
+  project_layout.md
+  references.md
+  workflow_sji_first.md
+reports/
+  figures/
+scripts/
+  build_metadata_index.py
+src/
+  iris_solar_uv_data/
 ```
 
-### Metadata Table
+Rationale:
 
-Each file should have a lightweight metadata record, ideally in **Parquet** or **CSV**, containing fields such as:
+- keep original Level 2 FITS files under `data/raw/iris/<obsid>/`
+- generate a lightweight metadata table under `data/metadata/`
+- keep analysis-ready but non-raw products in `data/derived/`
+- keep presentation outputs in `reports/figures/`
+
+## Minimal Metadata Schema
+
+The starter index captures fields that are immediately useful for archive management:
 
 - `obsid`
+- `product_type`
+- `channel_or_window`
 - `start_time`
 - `end_time`
-- `product_type` (`SJI` or `SPEC`)
-- `channel` or spectral line content
-- `cadence`
-- `exposure`
-- field of view summary
-- pointing / WCS summary
+- `exposure_s`
+- `cadence_s`
+- `solar_x_arcsec`
+- `solar_y_arcsec`
+- `pixel_scale_x_arcsec`
+- `pixel_scale_y_arcsec`
+- `shape`
+- `path`
 
-### Derived Data Products
+This is intentionally lightweight. It is enough to find candidate files, shortlist observations, and support later derived products.
 
-Optional derived products should remain separate from raw data:
+## Quick Start
 
-- **SJI cubes** stored as `zarr`, `numpy memmap`, or another array-friendly format
-- **spectroscopy sub-windows** around lines such as **Si IV**, **C II**, or **Mg II**
-- event catalogs, region-of-interest time series, and visualization outputs
+1. Create an environment and install the package when you are ready for analysis work.
 
-## Planned Retrieval and Tooling
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .[analysis]
+```
 
-The intended Python stack is:
+2. Validate the repository layout.
 
-- **Astropy** for FITS, WCS, and time handling
-- **SunPy** for solar data search and VSO-based retrieval workflows
-- **irispy** for IRIS-aware reading and visualization
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data validate-layout
+```
 
-Retrieval strategy:
+3. Place Level 2 FITS files under an OBS-specific directory, for example:
 
-- use direct **IRIS Level 2 portal access** when OBS IDs or observing windows are already known
-- use **SunPy Fido + VSO** when automated search and download are reliable in the environment
+```text
+data/raw/iris/3610108077/
+```
 
-## Planned Output Modes
+4. Build or refresh the metadata index.
 
-### 1. SJI-Based Event Detection
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data index-raw
+```
 
-Likely first use case:
+Or use the wrapper:
 
-- short observational segments from SJI 1400 Å
-- event detection for brightenings or related transition-region activity
-- outputs such as:
-  - event catalogs
-  - ROI intensity tracks
-  - overlay figures
+```bash
+python3 scripts/build_metadata_index.py
+```
 
-### 2. Spectroscopy + Imaging Expansion
+## Remote Query And Download
 
-Second-stage direction:
+Query a date or date range directly from the remote Level 2 archive:
 
-- synchronized spectroscopy with co-temporal SJI
-- fitted line-parameter maps
-- Doppler or centroid-shift proxies
-- time evolution for selected regions
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data query-archive \
+  --start-date 2022-04-02 \
+  --end-date 2022-04-02 \
+  --channel 1400
+```
 
-## Immediate Starter Checklist
+This writes candidate observations to:
 
-- choose one concrete use case first: **SJI-only** or **SJI + spectroscopy**
-- download **one short OBS ID** as a sanity dataset
-- verify the pipeline can:
-  - open FITS files
-  - plot a single frame
-  - extract one ROI intensity series cleanly
-- only then scale to a small multi-OBS archive with reproducible metadata and a consistent raw-to-derived layout
+```text
+data/metadata/iris_remote_candidates.csv
+```
 
-## Current Scope
+Download one selected observation directory:
 
-This repository is currently in the **project-definition stage**. The first commit is intentionally lightweight and centered on documenting:
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data download-obs \
+  --obs-dir 20220402_041952_3600260076 \
+  --sji-channel 1400
+```
 
-- the scientific motivation
-- the data management strategy
-- the initial workflow direction
-- the roadmap for later ingestion and analysis tooling
+Download SJI plus raster:
 
-## Status
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data download-obs \
+  --obs-dir 20220402_041952_3600260076 \
+  --sji-channel 1400 \
+  --include-raster
+```
 
-Initial README-only setup before implementing the first ingest and analysis pipeline.
+Files are stored under:
+
+```text
+data/raw/iris/<obsid>/
+```
+
+## Practical First Milestone
+
+For the first sanity dataset, the repository should support this sequence cleanly:
+
+1. add one short Level 2 SJI observation
+2. build a metadata index
+3. inspect one frame
+4. extract one ROI intensity time series
+5. scale to a small multi-OBS archive
+
+## Notes
+
+- `astropy` is required for FITS header extraction.
+- `sunpy` is only needed once automated retrieval is added.
+- the PyPI package for IRISpy is `irispy-lmsal`, while the import name is `irispy`
+- the remote query/download commands use only the Python standard library
+
+## Next Step
+
+The next real data step is simple: place one short SJI Level 2 OBS under `data/raw/iris/<obsid>/` and run the metadata indexer.

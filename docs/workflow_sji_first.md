@@ -1,0 +1,37 @@
+# SJI-First Workflow
+
+This repository is intentionally optimized for the simplest scientifically useful starting point: **IRIS Level 2 SJI 1400 Å**.
+
+## Recommended First Pass
+
+1. Pick one short observation window, ideally 10 to 20 minutes.
+2. Keep the first milestone strictly SJI-only.
+3. Store the original file under `data/raw/iris/<obsid>/`.
+4. Build the metadata index.
+5. Confirm you can inspect at least one frame and one ROI time series.
+
+## Minimum Success Criteria
+
+The first observation is good enough if the project can do all of the following:
+
+- identify the file in the metadata index
+- recover `obsid`, times, exposure, cadence, and pointing from headers
+- confirm the file is SJI and identify its passband
+- support a later ROI-based time-series extraction step
+
+## Why SJI 1400 First
+
+- it is a common entry point for transition-region activity
+- the storage and inspection burden is much smaller than spectroscopy
+- it gives a clean path to event detection before introducing slit/FOV synchronization
+
+## Expansion Gate
+
+Only move to spectroscopy after these are stable:
+
+- a raw archive for multiple OBS IDs
+- a metadata table that is easy to query
+- a repeatable sanity workflow for frame inspection and ROI tracks
+
+At that point, add raster or sit-and-stare data for the same OBS IDs and extend the metadata index to include spectral windows.
+

@@ -1,0 +1,29 @@
+[project]
+name = "IRIS Solar UV Data"
+default_use_case = "sji_only"
+data_level = 2
+
+[selection]
+product_type = "SJI"
+channel = 1400
+min_duration_minutes = 10
+max_duration_minutes = 60
+co_temporal_aia = false
+
+[storage]
+raw_root = "data/raw/iris"
+metadata_index = "data/metadata/iris_file_index.csv"
+derived_sji_root = "data/derived/sji"
+derived_spec_root = "data/derived/spec"
+catalog_root = "data/derived/catalogs"
+timeseries_root = "data/derived/timeseries"
+figure_root = "reports/figures"
+
+[outputs]
+primary_catalog = "data/derived/catalogs/sji_brightenings.csv"
+primary_summary = "reports/figures/summary.md"
+
+[notes]
+definition = "Starter configuration for SJI 1400 event-search workflow."
+expansion_path = "Add spectroscopy after the SJI archive and metadata index are stable."
+

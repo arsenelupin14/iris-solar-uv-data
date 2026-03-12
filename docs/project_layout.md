@@ -1,0 +1,61 @@
+# Project Layout
+
+This repository is organized around one rule: **raw Level 2 FITS stays untouched, everything else is derived**.
+
+## Directory Intent
+
+`data/raw/iris/`
+
+- source-of-truth archive for original Level 2 FITS or FITS.GZ files
+- recommended convention: one subdirectory per `obsid`
+
+`data/metadata/`
+
+- lightweight tables for file discovery and reproducibility
+- default output: `iris_file_index.csv`
+
+`data/derived/sji/`
+
+- SJI cubes, normalized subsets, quicklook cutouts, or analysis-ready arrays
+
+`data/derived/spec/`
+
+- spectroscopy cutouts or line-window subsets for later fitting
+
+`data/derived/catalogs/`
+
+- event catalogs and tabular science outputs
+
+`data/derived/timeseries/`
+
+- ROI intensity tracks, per-event summaries, or intermediate signal products
+
+`reports/figures/`
+
+- plots intended for communication, papers, or project reports
+
+## Why This Layout
+
+- raw and derived products stay physically separated
+- metadata indexing can be rerun without touching source files
+- the SJI-only workflow remains simple
+- spectroscopy can be added later without restructuring the project
+
+## File-Naming Guidance
+
+Keep original IRIS filenames unchanged inside the raw archive.
+
+For derived products, prefer names that include:
+
+- `obsid`
+- product family such as `sji` or `spec`
+- channel or line window
+- time span or raster identifier when relevant
+
+Example:
+
+```text
+3610108077_sji1400_roi_timeseries.csv
+3610108077_siiv1403_fit_map.npy
+```
+

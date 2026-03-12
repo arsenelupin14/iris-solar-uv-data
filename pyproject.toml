@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iris-solar-uv-data"
+version = "0.1.0"
+description = "Starter pipeline for IRIS Level 2 SJI-first data management and metadata indexing."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "Ikbarfaiz" }
+]
+dependencies = []
+
+[project.optional-dependencies]
+analysis = [
+  "astropy",
+  "numpy",
+  "pandas",
+  "pyarrow",
+  "sunpy",
+  "irispy-lmsal",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+iris-uv = "iris_solar_uv_data.cli:main"
+
