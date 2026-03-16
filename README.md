@@ -51,6 +51,7 @@ reports/
   figures/
 scripts/
   build_metadata_index.py
+  sji_quicklook.py
 src/
   iris_solar_uv_data/
 ```
@@ -156,19 +157,44 @@ Files are stored under:
 data/raw/iris/<obsid>/
 ```
 
+## First SJI Quicklook
+
+Once one SJI 1400 FITS file is available locally, generate the first sanity products with:
+
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data sji-quicklook \
+  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --roi 200,250,40,40 \
+  --frame-index 0
+```
+
+Or use the wrapper:
+
+```bash
+python3 scripts/sji_quicklook.py \
+  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --roi 200,250,40,40
+```
+
+Outputs:
+
+- `reports/figures/sji_quicklook.png`
+- `data/derived/timeseries/sji_roi_timeseries.csv`
+
 ## Practical First Milestone
 
 For the first sanity dataset, the repository should support this sequence cleanly:
 
 1. add one short Level 2 SJI observation
 2. build a metadata index
-3. inspect one frame
-4. extract one ROI intensity time series
+3. inspect one frame with an ROI overlay
+4. extract one ROI intensity time series to CSV
 5. scale to a small multi-OBS archive
 
 ## Notes
 
 - `astropy` is required for FITS header extraction.
+- `matplotlib` is required for quicklook plotting.
 - `sunpy` is only needed once automated retrieval is added.
 - the PyPI package for IRISpy is `irispy-lmsal`, while the import name is `irispy`
 - the remote query/download commands use only the Python standard library

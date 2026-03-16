@@ -8,7 +8,8 @@ This repository is intentionally optimized for the simplest scientifically usefu
 2. Keep the first milestone strictly SJI-only.
 3. Store the original file under `data/raw/iris/<obsid>/`.
 4. Build the metadata index.
-5. Confirm you can inspect at least one frame and one ROI time series.
+5. Generate one quicklook figure with an ROI overlay.
+6. Confirm you can export one ROI mean-intensity time series.
 
 ## Minimum Success Criteria
 
@@ -17,7 +18,8 @@ The first observation is good enough if the project can do all of the following:
 - identify the file in the metadata index
 - recover `obsid`, times, exposure, cadence, and pointing from headers
 - confirm the file is SJI and identify its passband
-- support a later ROI-based time-series extraction step
+- create one quicklook figure in `reports/figures/`
+- create one ROI-based time-series CSV in `data/derived/timeseries/`
 
 ## Why SJI 1400 First
 
@@ -34,4 +36,3 @@ Only move to spectroscopy after these are stable:
 - a repeatable sanity workflow for frame inspection and ROI tracks
 
 At that point, add raster or sit-and-stare data for the same OBS IDs and extend the metadata index to include spectral windows.
-

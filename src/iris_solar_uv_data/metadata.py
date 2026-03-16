@@ -129,7 +129,7 @@ def _spectral_windows_from_hdul(hdul: Any) -> str:
 
 def extract_metadata_record(path: Path, project_root: Path) -> MetadataRecord:
     fits = _load_fits_module()
-    with fits.open(path, memmap=True) as hdul:
+    with fits.open(path, memmap=False) as hdul:
         header = hdul[0].header
         product_type = infer_product_type(path)
         channel_or_window = infer_channel_from_name(path)
@@ -177,4 +177,3 @@ def build_metadata_index(project_root: Path, raw_root: Path, output_path: Path) 
     records = [extract_metadata_record(path, project_root) for path in files]
     write_index_csv(output_path, records)
     return len(records), files
-

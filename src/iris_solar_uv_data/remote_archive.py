@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import csv
-import shutil
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
@@ -30,6 +29,18 @@ REMOTE_INDEX_COLUMNS = (
     "archive_root",
     "obs_url",
 )
+
+
+class RemoteArchiveError(RuntimeError):
+    """Base error for remote archive access failures."""
+
+
+class RemoteArchiveNotFoundError(RemoteArchiveError):
+    """Raised when the requested archive path does not exist on any root."""
+
+
+class RemoteArchiveUnavailableError(RemoteArchiveError):
+    """Raised when archive access fails for connectivity or server reasons."""
 
 
 class DirectoryIndexParser(HTMLParser):
@@ -66,15 +77,24 @@ def _fetch_text(url: str, timeout: int = 30) -> str:
 
 def fetch_text_with_fallback(urls: Iterable[str], timeout: int = 30) -> tuple[str, str]:
     last_error: Exception | None = None
+    saw_not_found = False
     for url in urls:
         try:
             return _fetch_text(url, timeout=timeout), url
-        except (HTTPError, URLError, TimeoutError) as exc:
+        except HTTPError as exc:
+            last_error = exc
+            if exc.code == 404:
+                saw_not_found = True
+                continue
+            continue
+        except (URLError, TimeoutError) as exc:
             last_error = exc
             continue
     if last_error is None:
-        raise RuntimeError("No URLs were provided.")
-    raise RuntimeError(f"Unable to fetch remote archive listing: {last_error}") from last_error
+        raise RemoteArchiveError("No URLs were provided.")
+    if saw_not_found and isinstance(last_error, HTTPError) and last_error.code == 404:
+        raise RemoteArchiveNotFoundError(f"Remote archive path not found: {last_error.url}") from last_error
+    raise RemoteArchiveUnavailableError(f"Unable to fetch remote archive listing: {last_error}") from last_error
 
 
 def parse_directory_index(html_text: str) -> list[str]:
@@ -182,17 +202,35 @@ def query_archive(
     channel: str | None = None,
 ) -> list[RemoteObservation]:
     observations: list[RemoteObservation] = []
+    availability_errors: list[tuple[date, RemoteArchiveUnavailableError]] = []
+    resolved_any_listing = False
     for day in _date_range(start_day, end_day):
         try:
             obs_dirs, resolved_root = list_day_observation_dirs(day, archive_roots)
-        except RuntimeError:
+        except RemoteArchiveNotFoundError:
             continue
+        except RemoteArchiveUnavailableError as exc:
+            availability_errors.append((day, exc))
+            continue
+        resolved_any_listing = True
         roots_for_obs = (resolved_root, *archive_roots)
         for obs_dir in obs_dirs:
-            summary = summarize_remote_observation(obs_dir, roots_for_obs)
+            try:
+                summary = summarize_remote_observation(obs_dir, roots_for_obs)
+            except RemoteArchiveNotFoundError:
+                continue
+            except RemoteArchiveUnavailableError as exc:
+                availability_errors.append((day, exc))
+                continue
             if channel and channel not in summary.available_sji_channels.split("|"):
                 continue
             observations.append(summary)
+    if availability_errors and not resolved_any_listing:
+        day, error = availability_errors[0]
+        raise RemoteArchiveUnavailableError(
+            f"Unable to query IRIS archive for {start_day} to {end_day}; "
+            f"first failing day was {day.isoformat()}: {error}"
+        ) from error
     return observations
 
 
@@ -230,12 +268,37 @@ def _selected_files(
     return selected
 
 
-def _download_file(url: str, destination: Path, overwrite: bool = False, timeout: int = 60) -> None:
+def _download_file(url: str, destination: Path, overwrite: bool = False, timeout: int = 180) -> None:
     if destination.exists() and not overwrite:
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with urlopen(url, timeout=timeout) as response, destination.open("wb") as handle:
-        shutil.copyfileobj(response, handle)
+    partial_path = destination.with_name(destination.name + ".part")
+    if partial_path.exists():
+        partial_path.unlink()
+
+    try:
+        with urlopen(url, timeout=timeout) as response, partial_path.open("wb") as handle:
+            expected_length_header = response.headers.get("Content-Length")
+            expected_length = int(expected_length_header) if expected_length_header else None
+            bytes_written = 0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                bytes_written += len(chunk)
+    except Exception:
+        if partial_path.exists():
+            partial_path.unlink()
+        raise
+
+    if expected_length is not None and bytes_written != expected_length:
+        partial_path.unlink(missing_ok=True)
+        raise RemoteArchiveUnavailableError(
+            f"Incomplete download for {destination.name}: expected {expected_length} bytes, got {bytes_written}."
+        )
+
+    partial_path.replace(destination)
 
 
 def download_observation(

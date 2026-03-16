@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -8,10 +9,12 @@ from iris_solar_uv_data.layout import init_layout, missing_layout_paths
 from iris_solar_uv_data.metadata import build_metadata_index
 from iris_solar_uv_data.remote_archive import (
     DEFAULT_ARCHIVE_ROOTS,
+    RemoteArchiveError,
     download_observation,
     query_archive,
     write_remote_index_csv,
 )
+from iris_solar_uv_data.sji import generate_sji_quicklook_outputs, parse_roi
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,13 +25,13 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     init_parser = subparsers.add_parser("init-layout", help="Create the default repository layout.")
-    init_parser.add_argument("--root", default=".", help="Project root directory.")
+    _add_root_argument(init_parser)
 
     validate_parser = subparsers.add_parser("validate-layout", help="Check that the expected layout exists.")
-    validate_parser.add_argument("--root", default=".", help="Project root directory.")
+    _add_root_argument(validate_parser)
 
     index_parser = subparsers.add_parser("index-raw", help="Build a CSV metadata index from raw FITS files.")
-    index_parser.add_argument("--root", default=".", help="Project root directory.")
+    _add_root_argument(index_parser)
     index_parser.add_argument("--raw-root", default="data/raw/iris", help="Directory containing raw IRIS FITS files.")
     index_parser.add_argument(
         "--output",
@@ -40,6 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
         "query-archive",
         help="Query the remote IRIS Level 2 archive by date range and save an observation index.",
     )
+    _add_root_argument(query_parser)
     query_parser.add_argument("--start-date", required=True, help="Start date in YYYY-MM-DD format.")
     query_parser.add_argument("--end-date", help="End date in YYYY-MM-DD format. Defaults to start date.")
     query_parser.add_argument("--channel", help="Filter to SJI channel such as 1400.")
@@ -53,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
         "download-obs",
         help="Download selected Level 2 files for one remote observation directory.",
     )
+    _add_root_argument(download_parser)
     download_parser.add_argument(
         "--obs-dir",
         required=True,
@@ -85,7 +90,47 @@ def build_parser() -> argparse.ArgumentParser:
         help="Overwrite files that already exist locally.",
     )
 
+    quicklook_parser = subparsers.add_parser(
+        "sji-quicklook",
+        help="Generate a first-frame quicklook figure and ROI mean-intensity time series from one SJI FITS file.",
+    )
+    _add_root_argument(quicklook_parser)
+    quicklook_parser.add_argument(
+        "--input",
+        required=True,
+        help="Path to one SJI FITS or FITS.GZ file. Relative paths are resolved from --root.",
+    )
+    quicklook_parser.add_argument(
+        "--roi",
+        required=True,
+        help="ROI bounds in x,y,width,height pixel format.",
+    )
+    quicklook_parser.add_argument(
+        "--frame-index",
+        type=int,
+        default=0,
+        help="Frame index to display in the quicklook plot.",
+    )
+    quicklook_parser.add_argument(
+        "--figure-output",
+        default="reports/figures/sji_quicklook.png",
+        help="PNG output path for the quicklook figure.",
+    )
+    quicklook_parser.add_argument(
+        "--series-output",
+        default="data/derived/timeseries/sji_roi_timeseries.csv",
+        help="CSV output path for the ROI intensity time series.",
+    )
+    quicklook_parser.add_argument(
+        "--title",
+        help="Optional custom title for the quicklook figure.",
+    )
+
     return parser
+
+
+def _add_root_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--root", default=".", help="Project root directory.")
 
 
 def _resolve(path_text: str) -> Path:
@@ -134,7 +179,11 @@ def _parse_day(day_text: str):
 def cmd_query_archive(root: Path, start_date: str, end_date: str | None, channel: str | None, output_path: Path) -> int:
     start_day = _parse_day(start_date)
     final_day = _parse_day(end_date) if end_date else start_day
-    observations = query_archive(start_day, final_day, DEFAULT_ARCHIVE_ROOTS, channel=channel)
+    try:
+        observations = query_archive(start_day, final_day, DEFAULT_ARCHIVE_ROOTS, channel=channel)
+    except RemoteArchiveError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     write_remote_index_csv(output_path, observations)
     print(f"Found {len(observations)} observation(s).")
     print(f"Remote index: {output_path.relative_to(root)}")
@@ -153,17 +202,56 @@ def cmd_download_obs(
     include_sdo: bool,
     overwrite: bool,
 ) -> int:
-    target_dir, downloaded = download_observation(
-        obs_dir=obs_dir,
-        destination_root=destination_root,
-        archive_roots=DEFAULT_ARCHIVE_ROOTS,
-        sji_channels=sji_channels,
-        include_raster=include_raster,
-        include_sdo=include_sdo,
-        overwrite=overwrite,
-    )
+    try:
+        target_dir, downloaded = download_observation(
+            obs_dir=obs_dir,
+            destination_root=destination_root,
+            archive_roots=DEFAULT_ARCHIVE_ROOTS,
+            sji_channels=sji_channels,
+            include_raster=include_raster,
+            include_sdo=include_sdo,
+            overwrite=overwrite,
+        )
+    except RemoteArchiveError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     print(f"Downloaded {len(downloaded)} file(s) to {target_dir.relative_to(root)}.")
     print(f"First file: {Path(downloaded[0]).relative_to(root)}")
+    return 0
+
+
+def cmd_sji_quicklook(
+    root: Path,
+    input_path_text: str,
+    roi_text: str,
+    frame_index: int,
+    figure_output_text: str,
+    series_output_text: str,
+    title: str | None,
+) -> int:
+    input_path = Path(input_path_text).expanduser()
+    if not input_path.is_absolute():
+        input_path = root / input_path
+    figure_output = _resolve(str(root / figure_output_text))
+    series_output = _resolve(str(root / series_output_text))
+
+    try:
+        roi = parse_roi(roi_text)
+        result = generate_sji_quicklook_outputs(
+            input_path=input_path.resolve(),
+            roi=roi,
+            frame_index=frame_index,
+            figure_path=figure_output,
+            series_path=series_output,
+            title=title,
+        )
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    print(f"Processed {result.frame_count} frame(s) with shape {result.frame_shape[1]}x{result.frame_shape[0]}.")
+    print(f"Quicklook figure: {result.figure_path.relative_to(root)}")
+    print(f"ROI series: {result.series_path.relative_to(root)}")
     return 0
 
 
@@ -171,7 +259,7 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
-    root = _resolve(args.root)
+    root = _resolve(getattr(args, "root", "."))
 
     if args.command == "init-layout":
         return cmd_init_layout(root)
@@ -194,6 +282,16 @@ def main() -> int:
             args.include_raster,
             args.include_sdo,
             args.overwrite,
+        )
+    if args.command == "sji-quicklook":
+        return cmd_sji_quicklook(
+            root,
+            args.input,
+            args.roi,
+            args.frame_index,
+            args.figure_output,
+            args.series_output,
+            args.title,
         )
 
     parser.error("Unknown command.")

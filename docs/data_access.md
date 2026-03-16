@@ -32,6 +32,14 @@ PYTHONPATH=src python3 -m iris_solar_uv_data download-obs \
   --sji-channel 1400
 ```
 
+Generate the first quicklook and ROI time series once one file is local:
+
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data sji-quicklook \
+  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --roi 200,250,40,40
+```
+
 ## Output
 
 - query results go to `data/metadata/iris_remote_candidates.csv`
@@ -42,4 +50,3 @@ PYTHONPATH=src python3 -m iris_solar_uv_data download-obs \
 - it gives a practical first path to acquiring 1 to 3 OBS IDs
 - it avoids taking a dependency on `sunpy` before the archive layout is proven
 - it matches the repository's current SJI-first stage
-

@@ -17,6 +17,7 @@ dependencies = []
 [project.optional-dependencies]
 analysis = [
   "astropy",
+  "matplotlib",
   "numpy",
   "pandas",
   "pyarrow",
@@ -29,4 +30,3 @@ where = ["src"]
 
 [project.scripts]
 iris-uv = "iris_solar_uv_data.cli:main"
-
