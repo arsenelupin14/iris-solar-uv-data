@@ -15,6 +15,33 @@ The repository now includes:
 
 Raw data are not committed yet. The current repository state is designed to be the staging ground for the first 1 to 3 OBS IDs.
 
+## Current Checkpoint: 2026-03-17
+
+The repository has now been exercised on two real **SJI 1400** observations:
+
+- `20130903_041222_4182010156`
+- `20130903_080941_4000257165`
+
+What is already proven to work:
+
+- remote candidate discovery and download for real Level 2 observations
+- metadata indexing for multiple local FITS files
+- per-OBS quicklook generation
+- per-OBS SJI analysis outputs with target/background ROI comparison
+- first-pass event detection on real data
+
+Current multi-OBS status:
+
+- `data/metadata/iris_file_index.csv` contains 2 valid SJI 1400 entries
+- the second observation produced 5 event candidates with the default detector settings
+- per-OBS figures and CSV outputs are now being written with OBS-specific filenames to avoid overwriting prior results
+
+Current engineering gap:
+
+- some archive candidates use different `obs_dir` values that share the same `obsid`
+- the downloader currently stores files under `data/raw/iris/<obsid>/`
+- before scaling beyond the current 2-OBS checkpoint, the raw-storage layout should be made collision-safe for repeated `obsid` values across multiple observation windows
+
 ## Scientific Direction
 
 IRIS Level 2 is the default science-ready input for this project.
@@ -237,4 +264,4 @@ For the first sanity dataset, the repository should support this sequence cleanl
 
 ## Next Step
 
-The next real data step is simple: place one short SJI Level 2 OBS under `data/raw/iris/<obsid>/` and run the metadata indexer.
+The next practical step is to harden the raw-storage scheme for repeated `obsid` values across different `obs_dir` windows, then add a third SJI 1400 observation and merge per-OBS event outputs into one first-pass catalog.

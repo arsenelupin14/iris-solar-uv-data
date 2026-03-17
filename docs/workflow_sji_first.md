@@ -50,3 +50,17 @@ The current expansion step above quicklook should stay conservative:
 5. detect candidate brightenings in the net curve using a baseline plus threshold rule with a minimum duration
 
 The first event table is intended for manual inspection, not final science claims.
+
+## Current Multi-OBS Checkpoint
+
+As of 2026-03-17, this workflow has been validated on two real SJI 1400 observations.
+
+- OBS `4182010156` remains the first end-to-end sanity dataset
+- OBS `4000257165` extends the workflow to a longer 600-frame cube
+- the default event detector produces 0 candidates for `4182010156` and 5 candidates for `4000257165`
+
+This means the repository has moved beyond a single-file sanity check and into an actual small-archive comparison stage.
+
+## Immediate Next Step
+
+Before adding a third observation, fix the local raw-storage scheme so that different `obs_dir` values sharing the same `obsid` cannot collide in the same folder.
