@@ -14,7 +14,7 @@ from iris_solar_uv_data.remote_archive import (
     query_archive,
     write_remote_index_csv,
 )
-from iris_solar_uv_data.sji import generate_sji_quicklook_outputs, parse_roi
+from iris_solar_uv_data.sji import generate_sji_analysis_outputs, generate_sji_quicklook_outputs, parse_roi
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -124,6 +124,101 @@ def build_parser() -> argparse.ArgumentParser:
     quicklook_parser.add_argument(
         "--title",
         help="Optional custom title for the quicklook figure.",
+    )
+
+    analyze_parser = subparsers.add_parser(
+        "sji-analyze",
+        help="Generate target/background ROI light curves, frame statistics, and event candidates from one SJI cube.",
+    )
+    _add_root_argument(analyze_parser)
+    analyze_parser.add_argument(
+        "--input",
+        required=True,
+        help="Path to one SJI FITS or FITS.GZ file. Relative paths are resolved from --root.",
+    )
+    analyze_parser.add_argument(
+        "--roi",
+        help="Manual target ROI bounds in x,y,width,height pixel format. Overrides auto ROI selection.",
+    )
+    analyze_parser.add_argument(
+        "--roi-mode",
+        choices=("manual", "peak-window"),
+        default="peak-window",
+        help="How to resolve the target ROI when --roi is not provided.",
+    )
+    analyze_parser.add_argument(
+        "--roi-size",
+        default="40,40",
+        help="ROI width,height used for auto-selected target ROI windows.",
+    )
+    analyze_parser.add_argument(
+        "--background-roi",
+        help="Manual background ROI bounds in x,y,width,height pixel format. Overrides auto background selection.",
+    )
+    analyze_parser.add_argument(
+        "--background-mode",
+        choices=("manual", "auto-dim"),
+        default="auto-dim",
+        help="How to resolve the background ROI when --background-roi is not provided.",
+    )
+    analyze_parser.add_argument(
+        "--reference-frame",
+        default="peak",
+        help="Reference frame for plotting and auto ROI selection: first, peak, or an integer frame index.",
+    )
+    analyze_parser.add_argument(
+        "--invalid-floor",
+        type=float,
+        default=-199.5,
+        help="Treat values at or below this floor as invalid fill pixels.",
+    )
+    analyze_parser.add_argument(
+        "--min-valid-fraction",
+        type=float,
+        default=0.8,
+        help="Minimum valid-pixel fraction required for auto-selected ROI windows.",
+    )
+    analyze_parser.add_argument(
+        "--sigma-threshold",
+        type=float,
+        default=3.0,
+        help="Event threshold multiplier applied to the net-series MAD-based scatter.",
+    )
+    analyze_parser.add_argument(
+        "--min-peak-delta",
+        type=float,
+        default=25.0,
+        help="Minimum absolute rise above the baseline for event detection.",
+    )
+    analyze_parser.add_argument(
+        "--min-duration",
+        type=int,
+        default=2,
+        help="Minimum contiguous frames above threshold for an event candidate.",
+    )
+    analyze_parser.add_argument(
+        "--figure-output",
+        default="reports/figures/sji_analysis.png",
+        help="PNG output path for the analysis figure.",
+    )
+    analyze_parser.add_argument(
+        "--timeseries-output",
+        default="data/derived/timeseries/sji_analysis_timeseries.csv",
+        help="CSV output path for target/background/net ROI light curves.",
+    )
+    analyze_parser.add_argument(
+        "--stats-output",
+        default="data/derived/sji/sji_frame_statistics.csv",
+        help="CSV output path for per-frame summary statistics.",
+    )
+    analyze_parser.add_argument(
+        "--events-output",
+        default="data/derived/catalogs/sji_event_candidates.csv",
+        help="CSV output path for event candidates.",
+    )
+    analyze_parser.add_argument(
+        "--title",
+        help="Optional custom title for the analysis figure.",
     )
 
     return parser
@@ -255,6 +350,76 @@ def cmd_sji_quicklook(
     return 0
 
 
+def cmd_sji_analyze(
+    root: Path,
+    input_path_text: str,
+    roi_text: str | None,
+    roi_mode: str,
+    roi_size_text: str,
+    background_roi_text: str | None,
+    background_mode: str,
+    reference_frame: str,
+    invalid_floor: float,
+    min_valid_fraction: float,
+    sigma_threshold: float,
+    min_peak_delta: float,
+    min_duration: int,
+    figure_output_text: str,
+    timeseries_output_text: str,
+    stats_output_text: str,
+    events_output_text: str,
+    title: str | None,
+) -> int:
+    input_path = Path(input_path_text).expanduser()
+    if not input_path.is_absolute():
+        input_path = root / input_path
+
+    figure_output = _resolve(str(root / figure_output_text))
+    timeseries_output = _resolve(str(root / timeseries_output_text))
+    stats_output = _resolve(str(root / stats_output_text))
+    events_output = _resolve(str(root / events_output_text))
+
+    try:
+        result = generate_sji_analysis_outputs(
+            input_path=input_path.resolve(),
+            roi_text=roi_text,
+            roi_mode=roi_mode,
+            roi_size_text=roi_size_text,
+            background_roi_text=background_roi_text,
+            background_mode=background_mode,
+            reference_frame=reference_frame,
+            invalid_floor=invalid_floor,
+            min_valid_fraction=min_valid_fraction,
+            sigma_threshold=sigma_threshold,
+            min_peak_delta=min_peak_delta,
+            min_duration_frames=min_duration,
+            figure_path=figure_output,
+            timeseries_path=timeseries_output,
+            frame_stats_path=stats_output,
+            events_path=events_output,
+            title=title,
+        )
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    print(f"Processed {result.frame_count} frame(s) with shape {result.frame_shape[1]}x{result.frame_shape[0]}.")
+    print(f"Reference frame: {result.reference_frame_index}")
+    print(f"Target ROI: {result.target_roi.as_text()}")
+    print(f"Background ROI: {result.background_roi.as_text()}")
+    print(
+        "Event threshold: "
+        f"baseline={result.baseline_intensity:.3f} sigma_mad={result.sigma_mad:.3f} "
+        f"threshold={result.threshold_intensity:.3f}"
+    )
+    print(f"Detected {result.event_count} event candidate(s).")
+    print(f"Analysis figure: {result.figure_path.relative_to(root)}")
+    print(f"Analysis time series: {result.timeseries_path.relative_to(root)}")
+    print(f"Frame statistics: {result.frame_stats_path.relative_to(root)}")
+    print(f"Event catalog: {result.events_path.relative_to(root)}")
+    return 0
+
+
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
@@ -291,6 +456,27 @@ def main() -> int:
             args.frame_index,
             args.figure_output,
             args.series_output,
+            args.title,
+        )
+    if args.command == "sji-analyze":
+        return cmd_sji_analyze(
+            root,
+            args.input,
+            args.roi,
+            args.roi_mode,
+            args.roi_size,
+            args.background_roi,
+            args.background_mode,
+            args.reference_frame,
+            args.invalid_floor,
+            args.min_valid_fraction,
+            args.sigma_threshold,
+            args.min_peak_delta,
+            args.min_duration,
+            args.figure_output,
+            args.timeseries_output,
+            args.stats_output,
+            args.events_output,
             args.title,
         )
 

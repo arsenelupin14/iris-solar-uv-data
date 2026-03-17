@@ -11,6 +11,7 @@ The repository now includes:
 - a remote archive query/download CLI for IRIS Level 2 files
 - a starter configuration for the first **SJI 1400 Å** use case
 - documentation for the first practical workflow
+- a first-pass SJI analysis CLI with target/background ROI comparison and event-candidate export
 
 Raw data are not committed yet. The current repository state is designed to be the staging ground for the first 1 to 3 OBS IDs.
 
@@ -51,6 +52,7 @@ reports/
   figures/
 scripts/
   build_metadata_index.py
+  sji_analyze.py
   sji_quicklook.py
 src/
   iris_solar_uv_data/
@@ -180,6 +182,40 @@ Outputs:
 
 - `reports/figures/sji_quicklook.png`
 - `data/derived/timeseries/sji_roi_timeseries.csv`
+
+## SJI Analysis And Event v0
+
+The next step above the sanity quicklook is a one-OBS exploratory analysis that:
+
+- resolves a target ROI manually or from the brightest window in a reference frame
+- resolves a comparison background ROI manually or from a dim non-overlapping window
+- writes target/background/net light curves
+- writes per-frame summary statistics
+- writes a first event-candidate CSV using a median + MAD threshold with a minimum peak rise
+
+Run it with:
+
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data sji-analyze \
+  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --roi-mode peak-window \
+  --roi-size 40,40 \
+  --reference-frame peak
+```
+
+Or use the wrapper:
+
+```bash
+python3 scripts/sji_analyze.py \
+  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz
+```
+
+Default outputs:
+
+- `reports/figures/sji_analysis.png`
+- `data/derived/timeseries/sji_analysis_timeseries.csv`
+- `data/derived/sji/sji_frame_statistics.csv`
+- `data/derived/catalogs/sji_event_candidates.csv`
 
 ## Practical First Milestone
 
