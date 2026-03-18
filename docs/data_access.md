@@ -36,14 +36,14 @@ Generate the first quicklook and ROI time series once one file is local:
 
 ```bash
 PYTHONPATH=src python3 -m iris_solar_uv_data sji-quicklook \
-  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --input data/raw/iris/<obs_dir>/iris_l2_..._SJI_1400_t000.fits.gz \
   --roi 200,250,40,40
 ```
 
 ## Output
 
 - query results go to `data/metadata/iris_remote_candidates.csv`
-- downloaded files go to `data/raw/iris/<obsid>/`
+- downloaded files go to `data/raw/iris/<obs_dir>/`
 
 ## Why This Script Exists
 

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from iris_solar_uv_data.metadata import infer_channel_from_name, infer_obsid_from_name
+from iris_solar_uv_data.metadata import infer_channel_from_name, infer_obs_dir_from_name, infer_obsid_from_name
 
 
 TIME_START_KEYS = ("STARTOBS", "DATE_OBS", "DATE-BEG", "TSTART")
@@ -61,6 +61,7 @@ class FrameStatistic:
 class DetectedEvent:
     event_id: int
     obsid: str
+    obs_dir: str
     channel: str
     start_frame: int
     end_frame: int
@@ -716,6 +717,7 @@ def detect_events(
     net_series: Any,
     frame_times: list[str],
     obsid: str,
+    obs_dir: str,
     channel: str,
     roi: RoiBounds,
     sigma_threshold: float,
@@ -746,6 +748,7 @@ def detect_events(
             net_series,
             frame_times,
             obsid,
+            obs_dir,
             channel,
             roi,
             baseline,
@@ -765,6 +768,7 @@ def detect_events(
             net_series,
             frame_times,
             obsid,
+            obs_dir,
             channel,
             roi,
             baseline,
@@ -785,6 +789,7 @@ def _append_detected_event(
     net_series: Any,
     frame_times: list[str],
     obsid: str,
+    obs_dir: str,
     channel: str,
     roi: RoiBounds,
     baseline: float,
@@ -802,6 +807,7 @@ def _append_detected_event(
     event = DetectedEvent(
         event_id=len(events) + 1,
         obsid=obsid,
+        obs_dir=obs_dir,
         channel=channel,
         start_frame=start_frame,
         end_frame=end_frame,
@@ -833,6 +839,7 @@ def write_event_catalog_csv(output_path: Path, events: list[DetectedEvent]) -> N
             [
                 "event_id",
                 "obsid",
+                "obs_dir",
                 "channel",
                 "start_frame",
                 "end_frame",
@@ -859,6 +866,7 @@ def write_event_catalog_csv(output_path: Path, events: list[DetectedEvent]) -> N
                 [
                     event.event_id,
                     event.obsid,
+                    event.obs_dir,
                     event.channel,
                     event.start_frame,
                     event.end_frame,
@@ -1035,6 +1043,7 @@ def generate_sji_analysis_outputs(
     net_series = target_series - background_series
 
     obsid = _header_value(primary_header, header, keys=OBS_ID_KEYS, default=infer_obsid_from_name(input_path))
+    obs_dir = infer_obs_dir_from_name(input_path)
     channel = infer_channel_from_name(input_path) or _header_value(primary_header, header, keys=CHANNEL_KEYS)
     events, baseline, sigma_mad, threshold = detect_events(
         target_series=target_series,
@@ -1042,6 +1051,7 @@ def generate_sji_analysis_outputs(
         net_series=net_series,
         frame_times=frame_times,
         obsid=obsid,
+        obs_dir=obs_dir,
         channel=channel,
         roi=target_roi,
         sigma_threshold=sigma_threshold,

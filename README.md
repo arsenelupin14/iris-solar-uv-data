@@ -15,11 +15,12 @@ The repository now includes:
 
 Raw data are not committed yet. The current repository state is designed to be the staging ground for the first 1 to 3 OBS IDs.
 
-## Current Checkpoint: 2026-03-17
+## Current Checkpoint: 2026-03-18
 
-The repository has now been exercised on two real **SJI 1400** observations:
+The repository has now been exercised on three real **SJI 1400** observations:
 
 - `20130903_041222_4182010156`
+- `20130903_062635_4000005156`
 - `20130903_080941_4000257165`
 
 What is already proven to work:
@@ -32,15 +33,17 @@ What is already proven to work:
 
 Current multi-OBS status:
 
-- `data/metadata/iris_file_index.csv` contains 2 valid SJI 1400 entries
-- the second observation produced 5 event candidates with the default detector settings
-- per-OBS figures and CSV outputs are now being written with OBS-specific filenames to avoid overwriting prior results
+- `data/metadata/iris_file_index.csv` contains 3 valid SJI 1400 entries
+- the detector currently returns 0 candidates for `4182010156`, 1 candidate for `4000005156`, and 5 candidates for `4000257165`
+- `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 6 event rows from 3 per-OBS catalogs
+- per-OBS figures and CSV outputs are now being written with `obs_dir`-specific filenames to avoid overwriting prior results
 
-Current engineering gap:
+Recent multi-OBS hardening:
 
-- some archive candidates use different `obs_dir` values that share the same `obsid`
-- the downloader currently stores files under `data/raw/iris/<obsid>/`
-- before scaling beyond the current 2-OBS checkpoint, the raw-storage layout should be made collision-safe for repeated `obsid` values across multiple observation windows
+- raw downloads now land under `data/raw/iris/<obs_dir>/`, not just `obsid` folders
+- the metadata index now includes `obs_dir` explicitly alongside `obsid`
+- per-OBS event catalogs now include `obs_dir`, which removes ambiguity once repeated `obsid` values are present
+- the CLI now includes `merge-event-catalogs` for building one first-pass multi-OBS event table
 
 ## Scientific Direction
 
@@ -63,7 +66,7 @@ configs/
 data/
   raw/
     iris/
-      <obsid>/
+      <obs_dir>/
         *.fits or *.fits.gz
   metadata/
   derived/
@@ -87,7 +90,7 @@ src/
 
 Rationale:
 
-- keep original Level 2 FITS files under `data/raw/iris/<obsid>/`
+- keep original Level 2 FITS files under `data/raw/iris/<obs_dir>/`
 - generate a lightweight metadata table under `data/metadata/`
 - keep analysis-ready but non-raw products in `data/derived/`
 - keep presentation outputs in `reports/figures/`
@@ -97,6 +100,7 @@ Rationale:
 The starter index captures fields that are immediately useful for archive management:
 
 - `obsid`
+- `obs_dir`
 - `product_type`
 - `channel_or_window`
 - `start_time`
@@ -131,7 +135,7 @@ PYTHONPATH=src python3 -m iris_solar_uv_data validate-layout
 3. Place Level 2 FITS files under an OBS-specific directory, for example:
 
 ```text
-data/raw/iris/3610108077/
+data/raw/iris/20220402_041952_3600260076/
 ```
 
 4. Build or refresh the metadata index.
@@ -183,7 +187,7 @@ PYTHONPATH=src python3 -m iris_solar_uv_data download-obs \
 Files are stored under:
 
 ```text
-data/raw/iris/<obsid>/
+data/raw/iris/<obs_dir>/
 ```
 
 ## First SJI Quicklook
@@ -192,7 +196,7 @@ Once one SJI 1400 FITS file is available locally, generate the first sanity prod
 
 ```bash
 PYTHONPATH=src python3 -m iris_solar_uv_data sji-quicklook \
-  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --input data/raw/iris/<obs_dir>/iris_l2_..._SJI_1400_t000.fits.gz \
   --roi 200,250,40,40 \
   --frame-index 0
 ```
@@ -201,7 +205,7 @@ Or use the wrapper:
 
 ```bash
 python3 scripts/sji_quicklook.py \
-  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --input data/raw/iris/<obs_dir>/iris_l2_..._SJI_1400_t000.fits.gz \
   --roi 200,250,40,40
 ```
 
@@ -224,7 +228,7 @@ Run it with:
 
 ```bash
 PYTHONPATH=src python3 -m iris_solar_uv_data sji-analyze \
-  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz \
+  --input data/raw/iris/<obs_dir>/iris_l2_..._SJI_1400_t000.fits.gz \
   --roi-mode peak-window \
   --roi-size 40,40 \
   --reference-frame peak
@@ -234,7 +238,7 @@ Or use the wrapper:
 
 ```bash
 python3 scripts/sji_analyze.py \
-  --input data/raw/iris/<obsid>/iris_l2_..._SJI_1400_t000.fits.gz
+  --input data/raw/iris/<obs_dir>/iris_l2_..._SJI_1400_t000.fits.gz
 ```
 
 Default outputs:
@@ -243,6 +247,29 @@ Default outputs:
 - `data/derived/timeseries/sji_analysis_timeseries.csv`
 - `data/derived/sji/sji_frame_statistics.csv`
 - `data/derived/catalogs/sji_event_candidates.csv`
+
+For multi-OBS work, prefer per-OBS filenames keyed by `obs_dir`, for example:
+
+- `reports/figures/sji_analysis_20130903_080941_4000257165.png`
+- `data/derived/catalogs/sji_event_candidates_20130903_080941_4000257165.csv`
+
+## Merge Event Catalogs
+
+Merge per-OBS event CSV files into one first-pass cross-OBS table:
+
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data merge-event-catalogs
+```
+
+Or use the wrapper:
+
+```bash
+python3 scripts/merge_event_catalogs.py
+```
+
+Default merged output:
+
+- `data/derived/catalogs/sji_event_candidates_merged_v0.csv`
 
 ## Practical First Milestone
 
@@ -264,4 +291,4 @@ For the first sanity dataset, the repository should support this sequence cleanl
 
 ## Next Step
 
-The next practical step is to harden the raw-storage scheme for repeated `obsid` values across different `obs_dir` windows, then add a third SJI 1400 observation and merge per-OBS event outputs into one first-pass catalog.
+The next practical step is to add a fourth observation that reuses an already-seen `obsid`, so the collision-safe raw layout is exercised on two local windows with the same `obsid`, not just one.

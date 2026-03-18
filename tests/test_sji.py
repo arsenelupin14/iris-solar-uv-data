@@ -79,6 +79,7 @@ class SjiAnalysisTests(unittest.TestCase):
             net_series=net_series,
             frame_times=self.frame_times,
             obsid="4182010156",
+            obs_dir="20130903_041222_4182010156",
             channel="1400",
             roi=self.target_roi,
             sigma_threshold=3.0,

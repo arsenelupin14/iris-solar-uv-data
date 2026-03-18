@@ -7,7 +7,7 @@ This repository is organized around one rule: **raw Level 2 FITS stays untouched
 `data/raw/iris/`
 
 - source-of-truth archive for original Level 2 FITS or FITS.GZ files
-- recommended convention: one subdirectory per `obsid`
+- recommended convention: one subdirectory per `obs_dir`
 
 `data/metadata/`
 
@@ -25,6 +25,7 @@ This repository is organized around one rule: **raw Level 2 FITS stays untouched
 `data/derived/catalogs/`
 
 - event catalogs and tabular science outputs
+- merged multi-OBS tables should include `obs_dir` when repeated `obsid` values are possible
 
 `data/derived/timeseries/`
 
@@ -47,6 +48,7 @@ Keep original IRIS filenames unchanged inside the raw archive.
 
 For derived products, prefer names that include:
 
+- `obs_dir` for per-observation products
 - `obsid`
 - product family such as `sji` or `spec`
 - channel or line window
@@ -55,7 +57,6 @@ For derived products, prefer names that include:
 Example:
 
 ```text
-3610108077_sji1400_roi_timeseries.csv
-3610108077_siiv1403_fit_map.npy
+20130903_080941_4000257165_sji1400_roi_timeseries.csv
+20130903_080941_4000257165_siiv1403_fit_map.npy
 ```
-

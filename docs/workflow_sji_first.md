@@ -6,7 +6,7 @@ This repository is intentionally optimized for the simplest scientifically usefu
 
 1. Pick one short observation window, ideally 10 to 20 minutes.
 2. Keep the first milestone strictly SJI-only.
-3. Store the original file under `data/raw/iris/<obsid>/`.
+3. Store the original file under `data/raw/iris/<obs_dir>/`.
 4. Build the metadata index.
 5. Generate one quicklook figure with an ROI overlay.
 6. Confirm you can export one ROI mean-intensity time series.
@@ -53,14 +53,16 @@ The first event table is intended for manual inspection, not final science claim
 
 ## Current Multi-OBS Checkpoint
 
-As of 2026-03-17, this workflow has been validated on two real SJI 1400 observations.
+As of 2026-03-18, this workflow has been validated on three real SJI 1400 observations.
 
 - OBS `4182010156` remains the first end-to-end sanity dataset
-- OBS `4000257165` extends the workflow to a longer 600-frame cube
-- the default event detector produces 0 candidates for `4182010156` and 5 candidates for `4000257165`
+- OBS `4000005156` now provides a shorter 80-frame comparison case from the same 2013-09-03 candidate set
+- OBS `4000257165` remains the longer 600-frame active case
+- the default event detector produces 0 candidates for `4182010156`, 1 candidate for `4000005156`, and 5 candidates for `4000257165`
+- a merged event table v0 is now available under `data/derived/catalogs/sji_event_candidates_merged_v0.csv`
 
-This means the repository has moved beyond a single-file sanity check and into an actual small-archive comparison stage.
+This means the repository has moved beyond a single-file sanity check and into an actual small-archive comparison stage with cross-OBS event aggregation.
 
 ## Immediate Next Step
 
-Before adding a third observation, fix the local raw-storage scheme so that different `obs_dir` values sharing the same `obsid` cannot collide in the same folder.
+Add a fourth observation that shares an already-used `obsid` so the new `obs_dir`-based raw layout is exercised on a real duplicate-`obsid` case on disk.

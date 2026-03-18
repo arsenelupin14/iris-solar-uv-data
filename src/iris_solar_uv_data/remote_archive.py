@@ -12,9 +12,9 @@ from urllib.request import urlopen
 
 
 DEFAULT_ARCHIVE_ROOTS = (
+    "https://umbra.nascom.nasa.gov/iris/iris_data/level2_compressed/",
     "https://www.lmsal.com/solarsoft/irisa/data/level2_compressed/",
     "http://www.lmsal.com/solarsoft/irisa/data/level2_compressed/",
-    "https://umbra.nascom.nasa.gov/iris/iris_data/level2_compressed/",
 )
 
 REMOTE_INDEX_COLUMNS = (
@@ -268,37 +268,55 @@ def _selected_files(
     return selected
 
 
-def _download_file(url: str, destination: Path, overwrite: bool = False, timeout: int = 180) -> None:
+def _download_file(
+    url: str,
+    destination: Path,
+    overwrite: bool = False,
+    timeout: int = 180,
+    attempts: int = 3,
+) -> None:
     if destination.exists() and not overwrite:
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
-    partial_path = destination.with_name(destination.name + ".part")
-    if partial_path.exists():
-        partial_path.unlink()
-
-    try:
-        with urlopen(url, timeout=timeout) as response, partial_path.open("wb") as handle:
-            expected_length_header = response.headers.get("Content-Length")
-            expected_length = int(expected_length_header) if expected_length_header else None
-            bytes_written = 0
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                handle.write(chunk)
-                bytes_written += len(chunk)
-    except Exception:
+    last_error: Exception | None = None
+    for attempt_index in range(attempts):
+        partial_path = destination.with_name(destination.name + ".part")
         if partial_path.exists():
             partial_path.unlink()
-        raise
 
-    if expected_length is not None and bytes_written != expected_length:
-        partial_path.unlink(missing_ok=True)
-        raise RemoteArchiveUnavailableError(
-            f"Incomplete download for {destination.name}: expected {expected_length} bytes, got {bytes_written}."
-        )
+        try:
+            with urlopen(url, timeout=timeout) as response, partial_path.open("wb") as handle:
+                expected_length_header = response.headers.get("Content-Length")
+                expected_length = int(expected_length_header) if expected_length_header else None
+                bytes_written = 0
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    handle.write(chunk)
+                    bytes_written += len(chunk)
+        except Exception as exc:
+            last_error = exc
+            if partial_path.exists():
+                partial_path.unlink()
+            if attempt_index == attempts - 1:
+                raise
+            continue
 
-    partial_path.replace(destination)
+        if expected_length is not None and bytes_written != expected_length:
+            partial_path.unlink(missing_ok=True)
+            last_error = RemoteArchiveUnavailableError(
+                f"Incomplete download for {destination.name}: expected {expected_length} bytes, got {bytes_written}."
+            )
+            if attempt_index == attempts - 1:
+                raise last_error
+            continue
+
+        partial_path.replace(destination)
+        return
+
+    if last_error is not None:
+        raise last_error
 
 
 def download_observation(
@@ -318,8 +336,7 @@ def download_observation(
             "Adjust --sji-channel/--include-raster/--include-sdo."
         )
 
-    obsid = _infer_obsid(obs_dir)
-    target_dir = destination_root / obsid
+    target_dir = destination_root / obs_dir
     downloaded: list[str] = []
     for filename in selected:
         source_url = urljoin(obs_url, filename)

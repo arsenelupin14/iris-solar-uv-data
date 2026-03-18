@@ -7,6 +7,7 @@ from pathlib import Path
 
 from iris_solar_uv_data.layout import init_layout, missing_layout_paths
 from iris_solar_uv_data.metadata import build_metadata_index
+from iris_solar_uv_data.catalogs import merge_event_catalogs
 from iris_solar_uv_data.remote_archive import (
     DEFAULT_ARCHIVE_ROOTS,
     RemoteArchiveError,
@@ -88,6 +89,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--overwrite",
         action="store_true",
         help="Overwrite files that already exist locally.",
+    )
+
+    merge_parser = subparsers.add_parser(
+        "merge-event-catalogs",
+        help="Merge per-OBS SJI event catalogs into one first-pass multi-OBS table.",
+    )
+    _add_root_argument(merge_parser)
+    merge_parser.add_argument(
+        "--catalog-root",
+        default="data/derived/catalogs",
+        help="Directory containing per-OBS event catalog CSV files.",
+    )
+    merge_parser.add_argument(
+        "--pattern",
+        default="sji_event_candidates_20*.csv",
+        help="Glob pattern used to find per-OBS event catalog CSV files.",
+    )
+    merge_parser.add_argument(
+        "--output",
+        default="data/derived/catalogs/sji_event_candidates_merged_v0.csv",
+        help="CSV output path for the merged multi-OBS event table.",
     )
 
     quicklook_parser = subparsers.add_parser(
@@ -315,6 +337,14 @@ def cmd_download_obs(
     return 0
 
 
+def cmd_merge_event_catalogs(root: Path, catalog_root: Path, pattern: str, output_path: Path) -> int:
+    catalog_paths = sorted(catalog_root.glob(pattern))
+    included_catalog_count, merged_event_count = merge_event_catalogs(catalog_paths, output_path)
+    print(f"Merged {merged_event_count} event row(s) from {included_catalog_count} catalog file(s).")
+    print(f"Merged catalog: {output_path.relative_to(root)}")
+    return 0
+
+
 def cmd_sji_quicklook(
     root: Path,
     input_path_text: str,
@@ -448,6 +478,10 @@ def main() -> int:
             args.include_sdo,
             args.overwrite,
         )
+    if args.command == "merge-event-catalogs":
+        catalog_root = _resolve(str(root / args.catalog_root))
+        output_path = _resolve(str(root / args.output))
+        return cmd_merge_event_catalogs(root, catalog_root, args.pattern, output_path)
     if args.command == "sji-quicklook":
         return cmd_sji_quicklook(
             root,

@@ -9,6 +9,7 @@ from typing import Any
 
 INDEX_COLUMNS = (
     "obsid",
+    "obs_dir",
     "product_type",
     "channel_or_window",
     "instrument",
@@ -36,6 +37,7 @@ PIXEL_SCALE_X_KEYS = ("CDELT1", "XSCALE")
 PIXEL_SCALE_Y_KEYS = ("CDELT2", "YSCALE")
 OBS_ID_KEYS = ("OBSID", "OBS_ID")
 
+OBS_DIR_PATTERN = re.compile(r"iris_l2_(\d{8}_\d{6}_\d+)_", re.IGNORECASE)
 OBS_ID_PATTERN = re.compile(r"iris_l2_\d{8}_\d{6}_(\d+)_", re.IGNORECASE)
 SJI_CHANNEL_PATTERN = re.compile(r"_SJI_(\d+)", re.IGNORECASE)
 
@@ -43,6 +45,7 @@ SJI_CHANNEL_PATTERN = re.compile(r"_SJI_(\d+)", re.IGNORECASE)
 @dataclass(slots=True)
 class MetadataRecord:
     obsid: str
+    obs_dir: str
     product_type: str
     channel_or_window: str
     instrument: str
@@ -88,7 +91,20 @@ def find_iris_files(raw_root: Path) -> list[Path]:
     return sorted(path for path in files if path.is_file())
 
 
+def infer_obs_dir_from_name(path: Path) -> str:
+    match = OBS_DIR_PATTERN.search(path.name)
+    if match:
+        return match.group(1)
+    parent_name = path.parent.name
+    if re.fullmatch(r"\d{8}_\d{6}_\d+", parent_name):
+        return parent_name
+    return ""
+
+
 def infer_obsid_from_name(path: Path) -> str:
+    obs_dir = infer_obs_dir_from_name(path)
+    if obs_dir:
+        return obs_dir.rsplit("_", 1)[-1]
     match = OBS_ID_PATTERN.search(path.name)
     if match:
         return match.group(1)
@@ -140,6 +156,7 @@ def extract_metadata_record(path: Path, project_root: Path) -> MetadataRecord:
 
         record = MetadataRecord(
             obsid=_header_value(header, OBS_ID_KEYS, infer_obsid_from_name(path)),
+            obs_dir=infer_obs_dir_from_name(path),
             product_type=product_type,
             channel_or_window=channel_or_window,
             instrument=_header_value(header, ("INSTRUME", "TELESCOP")),
