@@ -13,14 +13,15 @@ The repository now includes:
 - documentation for the first practical workflow
 - a first-pass SJI analysis CLI with target/background ROI comparison and event-candidate export
 
-Raw data are not committed yet. The current repository state is designed to be the staging ground for the first 1 to 3 OBS IDs.
+Raw data are not committed yet. The current repository state is designed to be the staging ground for the first few OBS directories, including repeated `obsid` cases.
 
-## Current Checkpoint: 2026-03-18
+## Current Checkpoint: 2026-03-19
 
-The repository has now been exercised on three real **SJI 1400** observations:
+The repository has now been exercised on four real **SJI 1400** observations:
 
 - `20130903_041222_4182010156`
 - `20130903_062635_4000005156`
+- `20130903_113935_4000005156`
 - `20130903_080941_4000257165`
 
 What is already proven to work:
@@ -33,9 +34,12 @@ What is already proven to work:
 
 Current multi-OBS status:
 
-- `data/metadata/iris_file_index.csv` contains 3 valid SJI 1400 entries
-- the detector currently returns 0 candidates for `4182010156`, 1 candidate for `4000005156`, and 5 candidates for `4000257165`
-- `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 6 event rows from 3 per-OBS catalogs
+- `data/metadata/iris_file_index.csv` contains 4 valid SJI 1400 entries
+- the duplicate-`obsid` pair `4000005156` is now present locally as two distinct OBS directories:
+  - `20130903_062635_4000005156`
+  - `20130903_113935_4000005156`
+- the detector currently returns 0 candidates for `20130903_041222_4182010156`, 1 candidate for `20130903_062635_4000005156`, 0 candidates for `20130903_113935_4000005156`, and 5 candidates for `20130903_080941_4000257165`
+- `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 6 event rows from 4 per-OBS catalogs
 - per-OBS figures and CSV outputs are now being written with `obs_dir`-specific filenames to avoid overwriting prior results
 
 Recent multi-OBS hardening:

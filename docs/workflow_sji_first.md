@@ -53,16 +53,17 @@ The first event table is intended for manual inspection, not final science claim
 
 ## Current Multi-OBS Checkpoint
 
-As of 2026-03-18, this workflow has been validated on three real SJI 1400 observations.
+As of 2026-03-19, this workflow has been validated on four real SJI 1400 observations.
 
-- OBS `4182010156` remains the first end-to-end sanity dataset
-- OBS `4000005156` now provides a shorter 80-frame comparison case from the same 2013-09-03 candidate set
-- OBS `4000257165` remains the longer 600-frame active case
-- the default event detector produces 0 candidates for `4182010156`, 1 candidate for `4000005156`, and 5 candidates for `4000257165`
-- a merged event table v0 is now available under `data/derived/catalogs/sji_event_candidates_merged_v0.csv`
+- OBS `20130903_041222_4182010156` remains the first end-to-end sanity dataset
+- OBS `20130903_062635_4000005156` provides the first 80-frame comparison case from the 2013-09-03 candidate set
+- OBS `20130903_113935_4000005156` now adds a real duplicate-`obsid` case on disk with a distinct `obs_dir`
+- OBS `20130903_080941_4000257165` remains the longer 600-frame active case
+- the default event detector produces 0 candidates for `20130903_041222_4182010156`, 1 candidate for `20130903_062635_4000005156`, 0 candidates for `20130903_113935_4000005156`, and 5 candidates for `20130903_080941_4000257165`
+- a merged event table v0 is now available under `data/derived/catalogs/sji_event_candidates_merged_v0.csv` with 6 rows from 4 per-OBS catalogs
 
 This means the repository has moved beyond a single-file sanity check and into an actual small-archive comparison stage with cross-OBS event aggregation.
 
 ## Immediate Next Step
 
-Add a fourth observation that shares an already-used `obsid` so the new `obs_dir`-based raw layout is exercised on a real duplicate-`obsid` case on disk.
+Use the new duplicate-`obsid` pair to compare ROI selection, background stability, and event yield across two distinct `obs_dir` windows that would previously have collided under an `obsid`-only layout.
