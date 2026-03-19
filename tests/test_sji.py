@@ -6,6 +6,7 @@ import unittest
 
 from iris_solar_uv_data.sji import (
     RoiBounds,
+    build_analysis_summary,
     compute_frame_statistics,
     detect_events,
     extract_roi_mean_series,
@@ -95,6 +96,39 @@ class SjiAnalysisTests(unittest.TestCase):
         self.assertEqual(events[0].end_frame, 5)
         self.assertEqual(events[0].peak_frame, 5)
         self.assertAlmostEqual(events[0].peak_intensity, 58.0)
+
+    def test_build_analysis_summary_keeps_zero_event_context(self) -> None:
+        target_series = extract_roi_mean_series(self.cube, self.target_roi, invalid_floor=-199.5)
+        background_series = extract_roi_mean_series(self.cube, self.background_roi, invalid_floor=-199.5)
+        net_series = target_series - background_series
+        frame_stats = compute_frame_statistics(self.cube, self.frame_times, invalid_floor=-199.5)
+
+        summary = build_analysis_summary(
+            obsid="4182010156",
+            obs_dir="20130903_041222_4182010156",
+            channel="1400",
+            frame_shape=(6, 6),
+            frame_times=self.frame_times,
+            frame_stats=frame_stats,
+            reference_frame_index=5,
+            target_roi=self.target_roi,
+            background_roi=self.background_roi,
+            target_series=target_series,
+            background_series=background_series,
+            net_series=net_series,
+            baseline=4.0,
+            sigma_mad=1.4826,
+            threshold=14.0,
+            event_count=0,
+        )
+
+        self.assertEqual(summary.event_count, 0)
+        self.assertEqual(summary.reference_frame_index, 5)
+        self.assertEqual(summary.target_roi_x, 1)
+        self.assertEqual(summary.background_roi_x, 4)
+        self.assertEqual(summary.peak_net_frame, 5)
+        self.assertAlmostEqual(summary.peak_net_intensity, 58.0)
+        self.assertEqual(summary.missing_frame_count, 1)
 
 
 if __name__ == "__main__":

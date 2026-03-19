@@ -17,6 +17,8 @@ This repository is organized around one rule: **raw Level 2 FITS stays untouched
 `data/derived/sji/`
 
 - SJI cubes, normalized subsets, quicklook cutouts, or analysis-ready arrays
+- one-row per-OBS analysis summaries such as `sji_analysis_summary_<obs_dir>.csv`
+- pair-comparison tables such as `sji_obs_pair_comparison_<first>__<second>.csv`
 
 `data/derived/spec/`
 

@@ -5,6 +5,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from iris_solar_uv_data.comparisons import compare_sji_analysis_summaries
 from iris_solar_uv_data.layout import init_layout, missing_layout_paths
 from iris_solar_uv_data.metadata import build_metadata_index
 from iris_solar_uv_data.catalogs import merge_event_catalogs
@@ -239,8 +240,41 @@ def build_parser() -> argparse.ArgumentParser:
         help="CSV output path for event candidates.",
     )
     analyze_parser.add_argument(
+        "--summary-output",
+        default="data/derived/sji/sji_analysis_summary.csv",
+        help="CSV output path for the one-row analysis summary.",
+    )
+    analyze_parser.add_argument(
         "--title",
         help="Optional custom title for the analysis figure.",
+    )
+
+    compare_parser = subparsers.add_parser(
+        "sji-compare-obs",
+        help="Compare two per-OBS SJI analysis summaries side by side.",
+    )
+    _add_root_argument(compare_parser)
+    compare_parser.add_argument(
+        "--first-obs-dir",
+        required=True,
+        help="First observation directory, for example 20130903_062635_4000005156.",
+    )
+    compare_parser.add_argument(
+        "--second-obs-dir",
+        required=True,
+        help="Second observation directory, for example 20130903_113935_4000005156.",
+    )
+    compare_parser.add_argument(
+        "--summary-root",
+        default="data/derived/sji",
+        help="Directory containing per-OBS SJI analysis summary CSV files.",
+    )
+    compare_parser.add_argument(
+        "--output",
+        help=(
+            "CSV output path for the pair comparison. Defaults to "
+            "data/derived/sji/sji_obs_pair_comparison_<first>__<second>.csv."
+        ),
     )
 
     return parser
@@ -398,6 +432,7 @@ def cmd_sji_analyze(
     timeseries_output_text: str,
     stats_output_text: str,
     events_output_text: str,
+    summary_output_text: str,
     title: str | None,
 ) -> int:
     input_path = Path(input_path_text).expanduser()
@@ -408,6 +443,7 @@ def cmd_sji_analyze(
     timeseries_output = _resolve(str(root / timeseries_output_text))
     stats_output = _resolve(str(root / stats_output_text))
     events_output = _resolve(str(root / events_output_text))
+    summary_output = _resolve(str(root / summary_output_text))
 
     try:
         result = generate_sji_analysis_outputs(
@@ -427,6 +463,7 @@ def cmd_sji_analyze(
             timeseries_path=timeseries_output,
             frame_stats_path=stats_output,
             events_path=events_output,
+            summary_path=summary_output,
             title=title,
         )
     except (RuntimeError, ValueError) as exc:
@@ -447,6 +484,49 @@ def cmd_sji_analyze(
     print(f"Analysis time series: {result.timeseries_path.relative_to(root)}")
     print(f"Frame statistics: {result.frame_stats_path.relative_to(root)}")
     print(f"Event catalog: {result.events_path.relative_to(root)}")
+    print(f"Analysis summary: {result.summary_path.relative_to(root)}")
+    return 0
+
+
+def _default_pair_comparison_output(root: Path, summary_root: Path, first_obs_dir: str, second_obs_dir: str) -> Path:
+    filename = f"sji_obs_pair_comparison_{first_obs_dir}__{second_obs_dir}.csv"
+    if summary_root.is_absolute():
+        return summary_root / filename
+    return root / summary_root / filename
+
+
+def cmd_sji_compare_obs(
+    root: Path,
+    first_obs_dir: str,
+    second_obs_dir: str,
+    summary_root_text: str,
+    output_text: str | None,
+) -> int:
+    summary_root = Path(summary_root_text).expanduser()
+    if not summary_root.is_absolute():
+        summary_root = root / summary_root
+
+    first_summary = summary_root / f"sji_analysis_summary_{first_obs_dir}.csv"
+    second_summary = summary_root / f"sji_analysis_summary_{second_obs_dir}.csv"
+    if not first_summary.exists():
+        print(f"Missing first summary CSV: {first_summary.relative_to(root)}", file=sys.stderr)
+        return 1
+    if not second_summary.exists():
+        print(f"Missing second summary CSV: {second_summary.relative_to(root)}", file=sys.stderr)
+        return 1
+
+    output_path = _resolve(str(root / output_text)) if output_text else _default_pair_comparison_output(
+        root, summary_root, first_obs_dir, second_obs_dir
+    )
+    result = compare_sji_analysis_summaries(first_summary, second_summary, output_path)
+    shared_obsid = result.shared_obsid or "(different obsid)"
+    print(f"Compared {result.first_obs_dir} vs {result.second_obs_dir} for obsid {shared_obsid}.")
+    print(f"Event counts: {result.first_event_count} vs {result.second_event_count}")
+    print(f"Peak net intensity: {result.first_peak_net_intensity:.3f} vs {result.second_peak_net_intensity:.3f}")
+    print(f"Threshold intensity: {result.first_threshold_intensity:.3f} vs {result.second_threshold_intensity:.3f}")
+    print(f"Target ROI center shift: {result.target_roi_center_shift_pixels:.3f} px")
+    print(f"Background ROI center shift: {result.background_roi_center_shift_pixels:.3f} px")
+    print(f"Pair comparison: {result.output_path.relative_to(root)}")
     return 0
 
 
@@ -511,7 +591,16 @@ def main() -> int:
             args.timeseries_output,
             args.stats_output,
             args.events_output,
+            args.summary_output,
             args.title,
+        )
+    if args.command == "sji-compare-obs":
+        return cmd_sji_compare_obs(
+            root,
+            args.first_obs_dir,
+            args.second_obs_dir,
+            args.summary_root,
+            args.output,
         )
 
     parser.error("Unknown command.")

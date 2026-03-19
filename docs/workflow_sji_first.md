@@ -61,9 +61,12 @@ As of 2026-03-19, this workflow has been validated on four real SJI 1400 observa
 - OBS `20130903_080941_4000257165` remains the longer 600-frame active case
 - the default event detector produces 0 candidates for `20130903_041222_4182010156`, 1 candidate for `20130903_062635_4000005156`, 0 candidates for `20130903_113935_4000005156`, and 5 candidates for `20130903_080941_4000257165`
 - a merged event table v0 is now available under `data/derived/catalogs/sji_event_candidates_merged_v0.csv` with 6 rows from 4 per-OBS catalogs
+- per-OBS analysis summaries are now available even for zero-event windows, so ROI choice, baseline, threshold, and event yield stay explicit
+- the duplicate-`obsid` pair `20130903_062635_4000005156` vs `20130903_113935_4000005156` can now be compared via `sji-compare-obs`
+- in that first pair comparison, the shorter window shows 0 events instead of 1, a higher threshold (`297.632` vs `241.605`), a target-ROI center shift of about `115 px`, and a background-ROI center shift of about `412 px`
 
 This means the repository has moved beyond a single-file sanity check and into an actual small-archive comparison stage with cross-OBS event aggregation.
 
 ## Immediate Next Step
 
-Use the new duplicate-`obsid` pair to compare ROI selection, background stability, and event yield across two distinct `obs_dir` windows that would previously have collided under an `obsid`-only layout.
+Use the first duplicate-`obsid` comparison to decide whether the current auto-ROI and threshold rules are stable enough, then extend the same comparison workflow to more repeated-`obsid` windows.

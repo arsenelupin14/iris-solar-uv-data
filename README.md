@@ -40,6 +40,8 @@ Current multi-OBS status:
   - `20130903_113935_4000005156`
 - the detector currently returns 0 candidates for `20130903_041222_4182010156`, 1 candidate for `20130903_062635_4000005156`, 0 candidates for `20130903_113935_4000005156`, and 5 candidates for `20130903_080941_4000257165`
 - `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 6 event rows from 4 per-OBS catalogs
+- the duplicate-`obsid` pair now also has side-by-side per-OBS summaries and a repeatable comparison CSV under `data/derived/sji/`
+- for the `4000005156` pair, the shorter `20130903_113935_4000005156` window shows 0 candidates versus 1 in `20130903_062635_4000005156`, with a higher threshold and strongly shifted auto-selected ROIs
 - per-OBS figures and CSV outputs are now being written with `obs_dir`-specific filenames to avoid overwriting prior results
 
 Recent multi-OBS hardening:
@@ -251,11 +253,35 @@ Default outputs:
 - `data/derived/timeseries/sji_analysis_timeseries.csv`
 - `data/derived/sji/sji_frame_statistics.csv`
 - `data/derived/catalogs/sji_event_candidates.csv`
+- `data/derived/sji/sji_analysis_summary.csv`
 
 For multi-OBS work, prefer per-OBS filenames keyed by `obs_dir`, for example:
 
 - `reports/figures/sji_analysis_20130903_080941_4000257165.png`
 - `data/derived/catalogs/sji_event_candidates_20130903_080941_4000257165.csv`
+- `data/derived/sji/sji_analysis_summary_20130903_080941_4000257165.csv`
+
+## Compare Duplicate-OBSID Windows
+
+When the same `obsid` appears under multiple `obs_dir` windows, compare the per-OBS summaries directly:
+
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data sji-compare-obs \
+  --first-obs-dir 20130903_062635_4000005156 \
+  --second-obs-dir 20130903_113935_4000005156
+```
+
+Or use the wrapper:
+
+```bash
+python3 scripts/sji_compare_obs.py \
+  --first-obs-dir 20130903_062635_4000005156 \
+  --second-obs-dir 20130903_113935_4000005156
+```
+
+Default output:
+
+- `data/derived/sji/sji_obs_pair_comparison_<first>__<second>.csv`
 
 ## Merge Event Catalogs
 
@@ -295,4 +321,4 @@ For the first sanity dataset, the repository should support this sequence cleanl
 
 ## Next Step
 
-The next practical step is to add a fourth observation that reuses an already-seen `obsid`, so the collision-safe raw layout is exercised on two local windows with the same `obsid`, not just one.
+The next practical step is to inspect why the second `4000005156` window yields 0 events despite sharing the same `obsid`, and decide whether ROI selection, background stability, or threshold normalization needs tightening before scaling to a larger duplicate-`obsid` sample.

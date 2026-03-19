@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import math
+import statistics
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -98,6 +99,44 @@ class SjiAnalysisResult:
     timeseries_path: Path
     frame_stats_path: Path
     events_path: Path
+    summary_path: Path
+
+
+@dataclass(slots=True)
+class SjiAnalysisSummary:
+    obsid: str
+    obs_dir: str
+    channel: str
+    frame_count: int
+    frame_height: int
+    frame_width: int
+    start_timestamp_utc: str
+    end_timestamp_utc: str
+    reference_frame_index: int
+    target_roi_x: int
+    target_roi_y: int
+    target_roi_width: int
+    target_roi_height: int
+    background_roi_x: int
+    background_roi_y: int
+    background_roi_width: int
+    background_roi_height: int
+    baseline_intensity: float
+    sigma_mad: float
+    threshold_intensity: float
+    event_count: int
+    valid_frame_count: int
+    missing_frame_count: int
+    min_valid_fraction: float
+    median_valid_fraction: float
+    max_frame_p99_intensity: float
+    peak_net_frame: int
+    peak_timestamp_utc: str
+    peak_net_intensity: float
+    target_peak_intensity: float
+    background_at_peak: float
+    median_target_intensity: float
+    median_background_intensity: float
 
 
 def parse_roi(roi_text: str) -> RoiBounds:
@@ -890,6 +929,196 @@ def write_event_catalog_csv(output_path: Path, events: list[DetectedEvent]) -> N
             )
 
 
+def _first_nonempty(values: list[str]) -> str:
+    for value in values:
+        if value:
+            return value
+    return ""
+
+
+def _last_nonempty(values: list[str]) -> str:
+    for value in reversed(values):
+        if value:
+            return value
+    return ""
+
+
+def _finite_median(values: list[float]) -> float:
+    finite = [value for value in values if math.isfinite(value)]
+    if not finite:
+        return float("nan")
+    return float(statistics.median(finite))
+
+
+def _finite_max(values: list[float]) -> float:
+    finite = [value for value in values if math.isfinite(value)]
+    if not finite:
+        return float("nan")
+    return max(finite)
+
+
+def _peak_frame(series: Any) -> tuple[int, float]:
+    peak_index = -1
+    peak_value = float("nan")
+    for index, value in enumerate(series):
+        value_float = float(value)
+        if not math.isfinite(value_float):
+            continue
+        if peak_index < 0 or value_float > peak_value:
+            peak_index = index
+            peak_value = value_float
+    return peak_index, peak_value
+
+
+def build_analysis_summary(
+    *,
+    obsid: str,
+    obs_dir: str,
+    channel: str,
+    frame_shape: tuple[int, int],
+    frame_times: list[str],
+    frame_stats: list[FrameStatistic],
+    reference_frame_index: int,
+    target_roi: RoiBounds,
+    background_roi: RoiBounds,
+    target_series: Any,
+    background_series: Any,
+    net_series: Any,
+    baseline: float,
+    sigma_mad: float,
+    threshold: float,
+    event_count: int,
+) -> SjiAnalysisSummary:
+    height, width = frame_shape
+    valid_fractions = [float(stat.valid_fraction) for stat in frame_stats]
+    missing_frame_count = sum(1 for fraction in valid_fractions if not math.isfinite(fraction) or fraction <= 0.0)
+    peak_net_frame, peak_net_intensity = _peak_frame(net_series)
+    target_peak_intensity = float("nan")
+    background_at_peak = float("nan")
+    peak_timestamp_utc = ""
+    if peak_net_frame >= 0:
+        target_peak_intensity = float(target_series[peak_net_frame])
+        background_at_peak = float(background_series[peak_net_frame])
+        if peak_net_frame < len(frame_times):
+            peak_timestamp_utc = frame_times[peak_net_frame]
+
+    return SjiAnalysisSummary(
+        obsid=obsid,
+        obs_dir=obs_dir,
+        channel=channel,
+        frame_count=len(frame_stats),
+        frame_height=height,
+        frame_width=width,
+        start_timestamp_utc=_first_nonempty(frame_times),
+        end_timestamp_utc=_last_nonempty(frame_times),
+        reference_frame_index=reference_frame_index,
+        target_roi_x=target_roi.x,
+        target_roi_y=target_roi.y,
+        target_roi_width=target_roi.width,
+        target_roi_height=target_roi.height,
+        background_roi_x=background_roi.x,
+        background_roi_y=background_roi.y,
+        background_roi_width=background_roi.width,
+        background_roi_height=background_roi.height,
+        baseline_intensity=baseline,
+        sigma_mad=sigma_mad,
+        threshold_intensity=threshold,
+        event_count=event_count,
+        valid_frame_count=len(frame_stats) - missing_frame_count,
+        missing_frame_count=missing_frame_count,
+        min_valid_fraction=min(valid_fractions) if valid_fractions else float("nan"),
+        median_valid_fraction=_finite_median(valid_fractions),
+        max_frame_p99_intensity=_finite_max([float(stat.p99_intensity) for stat in frame_stats]),
+        peak_net_frame=peak_net_frame,
+        peak_timestamp_utc=peak_timestamp_utc,
+        peak_net_intensity=peak_net_intensity,
+        target_peak_intensity=target_peak_intensity,
+        background_at_peak=background_at_peak,
+        median_target_intensity=_finite_median([float(value) for value in target_series]),
+        median_background_intensity=_finite_median([float(value) for value in background_series]),
+    )
+
+
+def write_analysis_summary_csv(output_path: Path, summary: SjiAnalysisSummary) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            [
+                "obsid",
+                "obs_dir",
+                "channel",
+                "frame_count",
+                "frame_height",
+                "frame_width",
+                "start_timestamp_utc",
+                "end_timestamp_utc",
+                "reference_frame_index",
+                "target_roi_x",
+                "target_roi_y",
+                "target_roi_width",
+                "target_roi_height",
+                "background_roi_x",
+                "background_roi_y",
+                "background_roi_width",
+                "background_roi_height",
+                "baseline_intensity",
+                "sigma_mad",
+                "threshold_intensity",
+                "event_count",
+                "valid_frame_count",
+                "missing_frame_count",
+                "min_valid_fraction",
+                "median_valid_fraction",
+                "max_frame_p99_intensity",
+                "peak_net_frame",
+                "peak_timestamp_utc",
+                "peak_net_intensity",
+                "target_peak_intensity",
+                "background_at_peak",
+                "median_target_intensity",
+                "median_background_intensity",
+            ]
+        )
+        writer.writerow(
+            [
+                summary.obsid,
+                summary.obs_dir,
+                summary.channel,
+                summary.frame_count,
+                summary.frame_height,
+                summary.frame_width,
+                summary.start_timestamp_utc,
+                summary.end_timestamp_utc,
+                summary.reference_frame_index,
+                summary.target_roi_x,
+                summary.target_roi_y,
+                summary.target_roi_width,
+                summary.target_roi_height,
+                summary.background_roi_x,
+                summary.background_roi_y,
+                summary.background_roi_width,
+                summary.background_roi_height,
+                _format_float(summary.baseline_intensity),
+                _format_float(summary.sigma_mad),
+                _format_float(summary.threshold_intensity),
+                summary.event_count,
+                summary.valid_frame_count,
+                summary.missing_frame_count,
+                _format_float(summary.min_valid_fraction),
+                _format_float(summary.median_valid_fraction),
+                _format_float(summary.max_frame_p99_intensity),
+                summary.peak_net_frame,
+                summary.peak_timestamp_utc,
+                _format_float(summary.peak_net_intensity),
+                _format_float(summary.target_peak_intensity),
+                _format_float(summary.background_at_peak),
+                _format_float(summary.median_target_intensity),
+                _format_float(summary.median_background_intensity),
+            ]
+        )
+
+
 def save_analysis_figure(
     output_path: Path,
     cube: Any,
@@ -997,6 +1226,7 @@ def generate_sji_analysis_outputs(
     timeseries_path: Path,
     frame_stats_path: Path,
     events_path: Path,
+    summary_path: Path,
     title: str | None = None,
 ) -> SjiAnalysisResult:
     if not 0.0 < min_valid_fraction <= 1.0:
@@ -1062,6 +1292,27 @@ def generate_sji_analysis_outputs(
     write_analysis_timeseries_csv(timeseries_path, frame_times, target_series, background_series, net_series, frame_stats)
     write_frame_statistics_csv(frame_stats_path, frame_stats)
     write_event_catalog_csv(events_path, events)
+    write_analysis_summary_csv(
+        summary_path,
+        build_analysis_summary(
+            obsid=obsid,
+            obs_dir=obs_dir,
+            channel=channel,
+            frame_shape=(height, width),
+            frame_times=frame_times,
+            frame_stats=frame_stats,
+            reference_frame_index=reference_frame_index,
+            target_roi=target_roi,
+            background_roi=background_roi,
+            target_series=target_series,
+            background_series=background_series,
+            net_series=net_series,
+            baseline=baseline,
+            sigma_mad=sigma_mad,
+            threshold=threshold,
+            event_count=len(events),
+        ),
+    )
     save_analysis_figure(
         output_path=figure_path,
         cube=cube,
@@ -1094,4 +1345,5 @@ def generate_sji_analysis_outputs(
         timeseries_path=timeseries_path,
         frame_stats_path=frame_stats_path,
         events_path=events_path,
+        summary_path=summary_path,
     )
