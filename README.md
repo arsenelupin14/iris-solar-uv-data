@@ -15,7 +15,7 @@ The repository now includes:
 
 Raw data are not committed yet. The current repository state is designed to be the staging ground for the first few OBS directories, including repeated `obsid` cases.
 
-## Current Checkpoint: 2026-03-19
+## Current Checkpoint: 2026-03-21
 
 The repository has now been exercised on four real **SJI 1400** observations:
 
@@ -42,6 +42,7 @@ Current multi-OBS status:
 - `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 6 event rows from 4 per-OBS catalogs
 - the duplicate-`obsid` pair now also has side-by-side per-OBS summaries and a repeatable comparison CSV under `data/derived/sji/`
 - for the `4000005156` pair, the shorter `20130903_113935_4000005156` window shows 0 candidates versus 1 in `20130903_062635_4000005156`, with a higher threshold and strongly shifted auto-selected ROIs
+- a new `sji-audit-obs-pair` workflow can now rerun duplicate windows under forced target/background ROI combinations and write one audit matrix plus one scenario-level comparison table
 - per-OBS figures and CSV outputs are now being written with `obs_dir`-specific filenames to avoid overwriting prior results
 
 Recent multi-OBS hardening:
@@ -77,6 +78,7 @@ data/
   metadata/
   derived/
     sji/
+      pair_audits/
     spec/
     catalogs/
     timeseries/
@@ -88,7 +90,10 @@ reports/
   figures/
 scripts/
   build_metadata_index.py
+  merge_event_catalogs.py
+  sji_audit_obs_pair.py
   sji_analyze.py
+  sji_compare_obs.py
   sji_quicklook.py
 src/
   iris_solar_uv_data/
@@ -283,6 +288,28 @@ Default output:
 
 - `data/derived/sji/sji_obs_pair_comparison_<first>__<second>.csv`
 
+When you need to separate auto-ROI effects from the physical signal, rerun the pair under all target/background combinations sourced from the two baseline summaries:
+
+```bash
+PYTHONPATH=src python3 -m iris_solar_uv_data sji-audit-obs-pair \
+  --first-obs-dir 20130903_062635_4000005156 \
+  --second-obs-dir 20130903_113935_4000005156
+```
+
+Or use the wrapper:
+
+```bash
+python3 scripts/sji_audit_obs_pair.py \
+  --first-obs-dir 20130903_062635_4000005156 \
+  --second-obs-dir 20130903_113935_4000005156
+```
+
+Default outputs:
+
+- `data/derived/sji/pair_audits/sji_obs_pair_roi_audit_<first>__<second>.csv`
+- `data/derived/sji/pair_audits/sji_obs_pair_roi_comparisons_<first>__<second>.csv`
+- rerun summaries, event catalogs, time series, frame statistics, and figures under `data/derived/sji/pair_audits/<first>__<second>/` and `reports/figures/pair_audits/<first>__<second>/`
+
 ## Merge Event Catalogs
 
 Merge per-OBS event CSV files into one first-pass cross-OBS table:
@@ -321,4 +348,4 @@ For the first sanity dataset, the repository should support this sequence cleanl
 
 ## Next Step
 
-The next practical step is to inspect why the second `4000005156` window yields 0 events despite sharing the same `obsid`, and decide whether ROI selection, background stability, or threshold normalization needs tightening before scaling to a larger duplicate-`obsid` sample.
+The next practical step is to use the forced-ROI pair audit on `4000005156`, confirm whether the signal remains sub-threshold when the ROIs are held fixed, and then decide whether ROI selection, background stability, or threshold normalization needs tightening before scaling to a larger duplicate-`obsid` sample.

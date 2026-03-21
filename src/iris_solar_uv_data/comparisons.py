@@ -160,18 +160,19 @@ def _more_events_obs_dir(first_row: dict[str, str], second_row: dict[str, str]) 
     return second_row["obs_dir"]
 
 
-def compare_sji_analysis_summaries(
-    first_summary_path: Path,
-    second_summary_path: Path,
-    output_path: Path,
-) -> SjiObsPairComparison:
-    first_row = _read_single_row_csv(first_summary_path, SUMMARY_COLUMNS)
-    second_row = _read_single_row_csv(second_summary_path, SUMMARY_COLUMNS)
+def load_sji_analysis_summary(path: Path) -> dict[str, str]:
+    return _read_single_row_csv(path, SUMMARY_COLUMNS)
+
+
+def build_sji_analysis_pair_comparison_row(
+    first_row: dict[str, str],
+    second_row: dict[str, str],
+) -> dict[str, str]:
     shared_obsid = ""
     if first_row["obsid"] and first_row["obsid"] == second_row["obsid"]:
         shared_obsid = first_row["obsid"]
 
-    output_row = {
+    return {
         "shared_obsid": shared_obsid,
         "first_obs_dir": first_row["obs_dir"],
         "second_obs_dir": second_row["obs_dir"],
@@ -225,6 +226,17 @@ def compare_sji_analysis_summaries(
         "stronger_peak_obs_dir": _stronger_peak_obs_dir(first_row, second_row),
         "more_events_obs_dir": _more_events_obs_dir(first_row, second_row),
     }
+
+
+def compare_sji_analysis_summaries(
+    first_summary_path: Path,
+    second_summary_path: Path,
+    output_path: Path,
+) -> SjiObsPairComparison:
+    first_row = load_sji_analysis_summary(first_summary_path)
+    second_row = load_sji_analysis_summary(second_summary_path)
+    output_row = build_sji_analysis_pair_comparison_row(first_row, second_row)
+    shared_obsid = output_row["shared_obsid"]
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", newline="", encoding="utf-8") as handle:

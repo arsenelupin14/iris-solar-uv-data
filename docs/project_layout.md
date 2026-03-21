@@ -19,6 +19,7 @@ This repository is organized around one rule: **raw Level 2 FITS stays untouched
 - SJI cubes, normalized subsets, quicklook cutouts, or analysis-ready arrays
 - one-row per-OBS analysis summaries such as `sji_analysis_summary_<obs_dir>.csv`
 - pair-comparison tables such as `sji_obs_pair_comparison_<first>__<second>.csv`
+- forced-ROI pair-audit reruns under `pair_audits/<first>__<second>/`
 
 `data/derived/spec/`
 
@@ -36,6 +37,7 @@ This repository is organized around one rule: **raw Level 2 FITS stays untouched
 `reports/figures/`
 
 - plots intended for communication, papers, or project reports
+- pair-audit figures can live under `reports/figures/pair_audits/<first>__<second>/`
 
 ## Why This Layout
 

@@ -37,6 +37,18 @@ class CliParserTests(unittest.TestCase):
         )
         self.assertEqual(args.root, ".")
 
+    def test_sji_audit_obs_pair_includes_root_argument(self) -> None:
+        args = self.parser.parse_args(
+            [
+                "sji-audit-obs-pair",
+                "--first-obs-dir",
+                "20130903_062635_4000005156",
+                "--second-obs-dir",
+                "20130903_113935_4000005156",
+            ]
+        )
+        self.assertEqual(args.root, ".")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from iris_solar_uv_data.comparisons import compare_sji_analysis_summaries
+from iris_solar_uv_data.pair_audits import run_sji_obs_pair_roi_audit
 from iris_solar_uv_data.layout import init_layout, missing_layout_paths
 from iris_solar_uv_data.metadata import build_metadata_index
 from iris_solar_uv_data.catalogs import merge_event_catalogs
@@ -277,6 +278,77 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    audit_parser = subparsers.add_parser(
+        "sji-audit-obs-pair",
+        help="Re-run a duplicate-OBS pair under forced target/background ROI combinations.",
+    )
+    _add_root_argument(audit_parser)
+    audit_parser.add_argument(
+        "--first-obs-dir",
+        required=True,
+        help="First observation directory, for example 20130903_062635_4000005156.",
+    )
+    audit_parser.add_argument(
+        "--second-obs-dir",
+        required=True,
+        help="Second observation directory, for example 20130903_113935_4000005156.",
+    )
+    audit_parser.add_argument(
+        "--summary-root",
+        default="data/derived/sji",
+        help="Directory containing the baseline per-OBS SJI analysis summary CSV files.",
+    )
+    audit_parser.add_argument(
+        "--raw-root",
+        default="data/raw/iris",
+        help="Directory containing raw IRIS FITS files organized by obs_dir.",
+    )
+    audit_parser.add_argument(
+        "--audit-root",
+        default="data/derived/sji/pair_audits",
+        help="Directory where forced-ROI pair audit CSVs and rerun products are written.",
+    )
+    audit_parser.add_argument(
+        "--figure-root",
+        default="reports/figures/pair_audits",
+        help="Directory where forced-ROI audit figures are written.",
+    )
+    audit_parser.add_argument(
+        "--reference-frame",
+        default="peak",
+        help="Reference frame used when rendering audit figures: first, peak, or an integer frame index.",
+    )
+    audit_parser.add_argument(
+        "--invalid-floor",
+        type=float,
+        default=-199.5,
+        help="Treat values at or below this floor as invalid fill pixels.",
+    )
+    audit_parser.add_argument(
+        "--min-valid-fraction",
+        type=float,
+        default=0.8,
+        help="Minimum valid-pixel fraction required for the audit reruns.",
+    )
+    audit_parser.add_argument(
+        "--sigma-threshold",
+        type=float,
+        default=3.0,
+        help="Event threshold multiplier applied to the audit reruns.",
+    )
+    audit_parser.add_argument(
+        "--min-peak-delta",
+        type=float,
+        default=25.0,
+        help="Minimum absolute rise above the baseline for audit event detection.",
+    )
+    audit_parser.add_argument(
+        "--min-duration",
+        type=int,
+        default=2,
+        help="Minimum contiguous frames above threshold for an audit event candidate.",
+    )
+
     return parser
 
 
@@ -530,6 +602,65 @@ def cmd_sji_compare_obs(
     return 0
 
 
+def cmd_sji_audit_obs_pair(
+    root: Path,
+    first_obs_dir: str,
+    second_obs_dir: str,
+    summary_root_text: str,
+    raw_root_text: str,
+    audit_root_text: str,
+    figure_root_text: str,
+    reference_frame: str,
+    invalid_floor: float,
+    min_valid_fraction: float,
+    sigma_threshold: float,
+    min_peak_delta: float,
+    min_duration: int,
+) -> int:
+    summary_root = Path(summary_root_text).expanduser()
+    if not summary_root.is_absolute():
+        summary_root = root / summary_root
+
+    raw_root = Path(raw_root_text).expanduser()
+    if not raw_root.is_absolute():
+        raw_root = root / raw_root
+
+    audit_root = Path(audit_root_text).expanduser()
+    if not audit_root.is_absolute():
+        audit_root = root / audit_root
+
+    figure_root = Path(figure_root_text).expanduser()
+    if not figure_root.is_absolute():
+        figure_root = root / figure_root
+
+    try:
+        result = run_sji_obs_pair_roi_audit(
+            project_root=root,
+            first_obs_dir=first_obs_dir,
+            second_obs_dir=second_obs_dir,
+            summary_root=summary_root,
+            raw_root=raw_root,
+            audit_root=audit_root,
+            figure_root=figure_root,
+            reference_frame=reference_frame,
+            invalid_floor=invalid_floor,
+            min_valid_fraction=min_valid_fraction,
+            sigma_threshold=sigma_threshold,
+            min_peak_delta=min_peak_delta,
+            min_duration_frames=min_duration,
+        )
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    shared_obsid = result.pair_id or "(different obsid)"
+    print(f"Audited {first_obs_dir} vs {second_obs_dir} for obsid {shared_obsid}.")
+    print(f"Forced-ROI reruns: {result.rerun_count}")
+    print(f"Per-run audit table: {result.audit_output_path.relative_to(root)}")
+    print(f"Pair comparison table: {result.comparison_output_path.relative_to(root)}")
+    return 0
+
+
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
@@ -601,6 +732,22 @@ def main() -> int:
             args.second_obs_dir,
             args.summary_root,
             args.output,
+        )
+    if args.command == "sji-audit-obs-pair":
+        return cmd_sji_audit_obs_pair(
+            root,
+            args.first_obs_dir,
+            args.second_obs_dir,
+            args.summary_root,
+            args.raw_root,
+            args.audit_root,
+            args.figure_root,
+            args.reference_frame,
+            args.invalid_floor,
+            args.min_valid_fraction,
+            args.sigma_threshold,
+            args.min_peak_delta,
+            args.min_duration,
         )
 
     parser.error("Unknown command.")
