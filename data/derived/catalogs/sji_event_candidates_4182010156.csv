@@ -1,0 +1,1 @@
+event_id,obsid,channel,start_frame,end_frame,peak_frame,duration_frames,start_timestamp_utc,end_timestamp_utc,peak_timestamp_utc,peak_intensity,target_peak_intensity,background_level,background_at_peak,baseline_intensity,sigma_mad,threshold_intensity,roi_x,roi_y,roi_width,roi_height
