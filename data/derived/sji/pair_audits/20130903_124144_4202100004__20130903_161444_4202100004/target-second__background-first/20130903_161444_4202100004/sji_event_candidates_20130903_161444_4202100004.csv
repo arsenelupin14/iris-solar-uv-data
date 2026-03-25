@@ -1,0 +1,2 @@
+event_id,obsid,obs_dir,channel,start_frame,end_frame,peak_frame,duration_frames,start_timestamp_utc,end_timestamp_utc,peak_timestamp_utc,peak_intensity,target_peak_intensity,background_level,background_at_peak,baseline_intensity,sigma_mad,threshold_intensity,roi_x,roi_y,roi_width,roi_height
+1,4202100004,20130903_161444_4202100004,1400,242,243,243,2,2013-09-03T17:35:24.554200,2013-09-03T17:35:44.554300,2013-09-03T17:35:44.554300,368.573438,369.544219,0.723047,0.970781,287.175938,26.508656,366.701907,367,762,40,40

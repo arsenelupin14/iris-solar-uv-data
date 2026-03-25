@@ -15,14 +15,17 @@ The repository now includes:
 
 Raw data are not committed yet. The current repository state is designed to be the staging ground for the first few OBS directories, including repeated `obsid` cases.
 
-## Current Checkpoint: 2026-03-21
+## Current Checkpoint: 2026-03-25
 
-The repository has now been exercised on four real **SJI 1400** observations:
+The repository has now been exercised on seven real **SJI 1400** observations:
 
 - `20130903_041222_4182010156`
 - `20130903_062635_4000005156`
 - `20130903_113935_4000005156`
 - `20130903_080941_4000257165`
+- `20130903_124144_4202100004`
+- `20130903_161444_4202100004`
+- `20130903_202024_4202100004`
 
 What is already proven to work:
 
@@ -34,15 +37,25 @@ What is already proven to work:
 
 Current multi-OBS status:
 
-- `data/metadata/iris_file_index.csv` contains 4 valid SJI 1400 entries
+- `data/metadata/iris_file_index.csv` contains 7 valid SJI 1400 entries
 - the duplicate-`obsid` pair `4000005156` is now present locally as two distinct OBS directories:
   - `20130903_062635_4000005156`
   - `20130903_113935_4000005156`
-- the detector currently returns 0 candidates for `20130903_041222_4182010156`, 1 candidate for `20130903_062635_4000005156`, 0 candidates for `20130903_113935_4000005156`, and 5 candidates for `20130903_080941_4000257165`
-- `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 6 event rows from 4 per-OBS catalogs
-- the duplicate-`obsid` pair now also has side-by-side per-OBS summaries and a repeatable comparison CSV under `data/derived/sji/`
+- the duplicate-`obsid` family `4202100004` is now present locally as three distinct OBS directories:
+  - `20130903_124144_4202100004`
+  - `20130903_161444_4202100004`
+  - `20130903_202024_4202100004`
+- the detector currently returns 0 candidates for `20130903_041222_4182010156`, 1 candidate for `20130903_062635_4000005156`, 0 candidates for `20130903_113935_4000005156`, 5 candidates for `20130903_080941_4000257165`, 1 candidate for `20130903_124144_4202100004`, 1 candidate for `20130903_161444_4202100004`, and 1 candidate for `20130903_202024_4202100004`
+- `data/derived/catalogs/sji_event_candidates_merged_v0.csv` now merges 9 event rows from 7 per-OBS catalogs
+- the audited duplicate windows now have side-by-side per-OBS summaries and repeatable pairwise comparison CSVs under `data/derived/sji/`
 - for the `4000005156` pair, the shorter `20130903_113935_4000005156` window shows 0 candidates versus 1 in `20130903_062635_4000005156`, with a higher threshold and strongly shifted auto-selected ROIs
+- for the first `4202100004` pair (`20130903_124144_4202100004` vs `20130903_161444_4202100004`), the two 600-frame windows both show 1 baseline candidate, but the target ROI center still shifts by about `464 px` while the background ROI shift stays near `1 px`
+- for `20130903_124144_4202100004` vs `20130903_202024_4202100004`, the baseline detector also reports `1 vs 1`, but the target ROI shift drops to about `106 px` while the background ROI shift jumps to about `1004 px`
+- for `20130903_161444_4202100004` vs `20130903_202024_4202100004`, the baseline detector again reports `1 vs 1`, with a target ROI shift of about `374 px` and a background ROI shift of about `1005 px`
 - a new `sji-audit-obs-pair` workflow can now rerun duplicate windows under forced target/background ROI combinations and write one audit matrix plus one scenario-level comparison table
+- the `4202100004` forced-ROI audits now show a more nuanced pattern than before: target ROI choice still decides which window remains event-positive, but the third window also makes background ROI choice materially relevant once the auto-selected background shifts by about `1004 px`
+- across all audited duplicate-window pairs, detector v0 still points first to target ROI selection as the main bottleneck, but it now also needs an explicit cross-OBS ROI consistency guard instead of treating background choice as negligible
+- `data/derived/sji/sji_duplicate_obsid_pair_summary_v0.csv` now provides one cross-pair audit summary for four audited duplicate-window pairs, including all three pairings inside the `4202100004` family
 - per-OBS figures and CSV outputs are now being written with `obs_dir`-specific filenames to avoid overwriting prior results
 
 Recent multi-OBS hardening:
@@ -348,4 +361,4 @@ For the first sanity dataset, the repository should support this sequence cleanl
 
 ## Next Step
 
-The next practical step is to use the forced-ROI pair audit on `4000005156`, confirm whether the signal remains sub-threshold when the ROIs are held fixed, and then decide whether ROI selection, background stability, or threshold normalization needs tightening before scaling to a larger duplicate-`obsid` sample.
+The next practical step is to prototype detector v1 against the three-window `4202100004` family. The current evidence now argues for a stricter target ROI rule plus an explicit cross-OBS ROI consistency guard, especially when the background ROI relocates by about `1000 px`; threshold normalization looks secondary to ROI stability at this stage.
