@@ -5,14 +5,28 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "iris-solar-uv-data"
 version = "0.1.0"
-description = "Starter pipeline for IRIS Level 2 SJI-first data management and metadata indexing."
+description = "SJI-first IRIS Level 2 archive, metadata, event-detection, and duplicate-obsid audit workflow."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
   { name = "Ikbarfaiz" }
 ]
+keywords = ["iris", "solar-physics", "ultraviolet", "sji", "astrophysics"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Astronomy",
+]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/newtonraphson14/iris-solar-uv-data"
+Issues = "https://github.com/newtonraphson14/iris-solar-uv-data/issues"
 
 [project.optional-dependencies]
 analysis = [

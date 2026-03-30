@@ -1,6 +1,17 @@
 # IRIS Solar UV Data
 
-Starter repository for an **IRIS Level 2** solar-ultraviolet workflow with a deliberate **SJI-first** scope and a clear expansion path toward synchronized **spectroscopy + imaging** analysis.
+[![CI](https://github.com/newtonraphson14/iris-solar-uv-data/actions/workflows/ci.yml/badge.svg)](https://github.com/newtonraphson14/iris-solar-uv-data/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+
+Research-first repository for an **IRIS Level 2** solar-ultraviolet workflow with a deliberate **SJI-first** scope. It covers remote archive discovery, raw-data indexing, per-OBS analysis, duplicate-`obsid` comparison, and forced-ROI detector audits with a clear expansion path toward synchronized **spectroscopy + imaging** work.
+
+## Highlights
+
+- **SJI-first archive pipeline** for querying, downloading, indexing, and analyzing IRIS Level 2 observations
+- **Detector v0 audit trail** with per-OBS summaries, event catalogs, merged catalogs, pair comparisons, and forced-ROI reruns
+- **Real duplicate-`obsid` validation** across one two-window family (`4000005156`) and one three-window family (`4202100004`)
+- **Current checkpoint on real data**: 7 validated SJI 1400 observations, 9 merged event rows, and 4 audited duplicate-window pairs
 
 ## Project Status
 
