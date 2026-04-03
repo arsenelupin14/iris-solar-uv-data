@@ -12,6 +12,7 @@ Research-first repository for an **IRIS Level 2** solar-ultraviolet workflow wit
 - **Detector v0 audit trail** with per-OBS summaries, event catalogs, merged catalogs, pair comparisons, and forced-ROI reruns
 - **Real duplicate-`obsid` validation** across one two-window family (`4000005156`) and one three-window family (`4202100004`)
 - **Current checkpoint on real data**: 7 validated SJI 1400 observations, 9 merged event rows, and 4 audited duplicate-window pairs
+- **GitHub-browsable figure index** under `reports/README.md` and `reports/figures/README.md`
 
 ## Project Status
 
